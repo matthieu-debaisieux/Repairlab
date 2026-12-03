@@ -8,6 +8,8 @@
     $flashError = $flashError ?? null;
     $flashSuccess = $flashSuccess ?? null;
     $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $panneBloquante = (int) ($equipment['a_panne_bloquante'] ?? 0) === 1;
+    $incidentsActifs = (int) ($equipment['incidents_actifs'] ?? 0);
 ?>
 
 <!doctype html>
@@ -27,6 +29,7 @@
         th, td { border-bottom: 1px solid #ddd; padding: .65rem; text-align: left; }
         .error { padding: .75rem; border: 1px solid #b00020; color: #b00020; border-radius: .25rem; }
         .success { padding: .75rem; border: 1px solid #1b6e2d; color: #1b6e2d; border-radius: .25rem; }
+        .badge-panne { display: inline-block; margin-left: .4rem; padding: .1rem .5rem; border-radius: .25rem; background: #991b1b; color: #fff; font-size: .8rem; font-weight: 700; }
     </style>
 </head>
 <body>
@@ -52,7 +55,12 @@
 <ul>
     <li>Catégorie : <?= $e($equipment['category'] ?? '') ?></li>
     <li>Localisation : <?= $e($equipment['localisation'] ?? '') ?></li>
-    <li>Statut technique : <?= $e($equipment['status']) ?></li>
+    <li>Statut technique : <?= $e($equipment['status']) ?>
+        <?php if ($panneBloquante): ?>
+            <span class="badge-panne" title="Un incident bloquant est ouvert ou en cours sur cet équipement">Panne bloquante</span>
+        <?php endif; ?>
+    </li>
+    <li>Incidents actifs : <?= $e($incidentsActifs) ?></li>
 </ul>
 
 <h2>Créneaux déjà réservés</h2>

@@ -47,6 +47,10 @@ return static function (
         $group->post('/reservations/{id:[0-9]+}/confirmer', [$reservations, 'confirm'])
             ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN'], true));
 
+        // R3 : traitement d'une réservation « à vérifier » (decision : MAINTENIR ou ANNULER).
+        $group->post('/reservations/{id:[0-9]+}/verification', [$reservations, 'treatVerification'])
+            ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN'], true));
+
         // Toute personne connectée peut signaler un incident ; les règles métier sont dans le service.
         $group->post('/incidents', [$incidents, 'create'])
             ->add(new RequireRole($session, ['ADHERENT', 'TECHNICIEN', 'ADMIN'], true));

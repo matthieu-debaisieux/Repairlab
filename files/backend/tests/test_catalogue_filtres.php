@@ -10,8 +10,13 @@ $database = require __DIR__ . '/bootstrap.php';
 $repo    = new EquipmentRepository($database);
 $service = new EquipmentService($repo);
 
+$passed = 0;
+$failed = 0;
+
 function check(string $label, bool $ok, string $detail = ''): void
 {
+    global $passed, $failed;
+    $ok ? $passed++ : $failed++;
     $tag = $ok ? '[OK]   ' : '[ECHEC]';
     echo "{$tag} {$label}" . ($detail !== '' ? " -> {$detail}" : '') . PHP_EOL;
 }
@@ -20,6 +25,7 @@ echo '=== DÉBUT DES TESTS : RECHERCHE & FILTRES DU CATALOGUE ===' . PHP_EOL . P
 
 $idsEquipementsTest = [];
 $idCategorieTest    = null;
+$idsIncidentsTest   = [];
 
 try {
     // 1. Setup : catégorie + 3 équipements de test (dont 1 masqué)
@@ -133,7 +139,73 @@ try {
         $resHidden === [],
         'count=' . count($resHidden)
     );
+
+    // TEST 9 : Badge « Panne bloquante » — champs a_panne_bloquante / incidents_actifs (vue SQL)
+    $idBeta  = $idsEquipementsTest[1];
+    $idAlpha = $idsEquipementsTest[0];
+    $idUtilisateur = (int) $database->get('UTILISATEUR', 'id_utilisateur', ['ORDER' => ['id_utilisateur' => 'ASC']]);
+
+    $database->insert('INCIDENT', [
+        'titre'          => 'Incident bloquant test catalogue',
+        'description'    => 'Créé par test_catalogue_filtres.php',
+        'statut'         => 'OUVERT',
+        'est_technique'  => 1,
+        'est_bloquant'   => 1,
+        'id_equipement'  => $idBeta,
+        'id_utilisateur' => $idUtilisateur,
+    ]);
+    $idsIncidentsTest[] = (int) $database->id();
+
+    $database->insert('INCIDENT', [
+        'titre'          => 'Incident non bloquant test catalogue',
+        'description'    => 'Créé par test_catalogue_filtres.php',
+        'statut'         => 'EN_COURS',
+        'est_technique'  => 1,
+        'est_bloquant'   => 0,
+        'id_equipement'  => $idAlpha,
+        'id_utilisateur' => $idUtilisateur,
+    ]);
+    $idsIncidentsTest[] = (int) $database->id();
+
+    $parNom = [];
+    foreach ($service->list(['category' => 'Categorie Test Filtre']) as $ligne) {
+        $parNom[$ligne['name']] = $ligne;
+    }
+    $beta  = $parNom['Decoupeuse Laser BetaTest'] ?? [];
+    $alpha = $parNom['Imprimante Laser AlphaTest'] ?? [];
+    check(
+        'Test 9a - Liste : panne bloquante signalée sur BetaTest (1 incident actif)',
+        (int) ($beta['a_panne_bloquante'] ?? -1) === 1 && (int) ($beta['incidents_actifs'] ?? -1) === 1,
+        'a_panne_bloquante=' . ($beta['a_panne_bloquante'] ?? 'absent') . ', incidents_actifs=' . ($beta['incidents_actifs'] ?? 'absent')
+    );
+    check(
+        'Test 9b - Liste : incident non bloquant -> pas de panne bloquante sur AlphaTest',
+        (int) ($alpha['a_panne_bloquante'] ?? -1) === 0 && (int) ($alpha['incidents_actifs'] ?? -1) === 1,
+        'a_panne_bloquante=' . ($alpha['a_panne_bloquante'] ?? 'absent') . ', incidents_actifs=' . ($alpha['incidents_actifs'] ?? 'absent')
+    );
+
+    $ficheBeta  = $service->get($idBeta) ?? [];
+    $ficheAlpha = $service->get($idAlpha) ?? [];
+    check(
+        'Test 9c - Fiche : a_panne_bloquante / incidents_actifs disponibles',
+        ($ficheBeta['a_panne_bloquante'] ?? null) === 1 && ($ficheBeta['incidents_actifs'] ?? null) === 1
+        && ($ficheAlpha['a_panne_bloquante'] ?? null) === 0 && array_key_exists('reservations_a_venir', $ficheAlpha),
+        'beta=' . json_encode($ficheBeta['a_panne_bloquante'] ?? null) . ', alpha=' . json_encode($ficheAlpha['a_panne_bloquante'] ?? null)
+    );
+
+    // Un incident résolu ne compte plus
+    $database->update('INCIDENT', ['statut' => 'RESOLU', 'date_resolution' => date('Y-m-d H:i:s')], ['id_incident' => $idsIncidentsTest[0]]);
+    $ficheBetaResolu = $service->get($idBeta) ?? [];
+    check(
+        'Test 9d - Incident bloquant résolu -> plus de panne bloquante',
+        ($ficheBetaResolu['a_panne_bloquante'] ?? null) === 0 && ($ficheBetaResolu['incidents_actifs'] ?? null) === 0,
+        'a_panne_bloquante=' . json_encode($ficheBetaResolu['a_panne_bloquante'] ?? null)
+    );
 } finally {
+    if ($idsIncidentsTest !== []) {
+        $database->delete('HISTORIQUE_INCIDENT', ['id_incident' => $idsIncidentsTest]);
+        $database->delete('INCIDENT', ['id_incident' => $idsIncidentsTest]);
+    }
     if ($idsEquipementsTest !== []) {
         $database->delete('EQUIPEMENT', ['id_equipement' => $idsEquipementsTest]);
     }
@@ -141,4 +213,7 @@ try {
         $database->delete('CATEGORIE_EQUIPEMENT', ['id_categorie' => $idCategorieTest]);
     }
     echo PHP_EOL . '[CLEANUP] Données de test catalogue supprimées.' . PHP_EOL;
+    echo PHP_EOL . "Bilan catalogue : {$passed} PASS / {$failed} FAIL" . PHP_EOL;
 }
+
+exit($failed === 0 ? 0 : 1);

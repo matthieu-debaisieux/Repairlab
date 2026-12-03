@@ -80,7 +80,22 @@ final class EquipmentRepository
             ['E.id_equipement' => $id, 'E.visible_public' => 1]
         );
 
-        return is_array($row) ? $row : null;
+        if (!is_array($row)) {
+            return null;
+        }
+
+        // Indicateurs opérationnels calculés par la vue v_equipements_catalogue (incidents, réservations).
+        $indicateurs = $this->database->get(
+            'v_equipements_catalogue',
+            ['incidents_actifs', 'a_panne_bloquante', 'reservations_a_venir'],
+            ['id_equipement' => $id]
+        );
+
+        return $row + [
+            'incidents_actifs' => (int) ($indicateurs['incidents_actifs'] ?? 0),
+            'a_panne_bloquante' => (int) ($indicateurs['a_panne_bloquante'] ?? 0),
+            'reservations_a_venir' => (int) ($indicateurs['reservations_a_venir'] ?? 0),
+        ];
     }
 
     /**

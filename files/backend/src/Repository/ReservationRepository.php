@@ -204,6 +204,97 @@ final class ReservationRepository
         ]);
     }
 
+    /**
+     * R3 : réservations marquées « à vérifier » encore actives et non terminées, à traiter par un technicien.
+     * panne_active indique si la machine a toujours un incident bloquant OUVERT ou EN_COURS.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function findAVerifier(): array
+    {
+        $statement = $this->database->pdo->query(
+            "SELECT R.id_reservation, R.date_debut, R.date_fin, R.statut, R.id_equipement,
+                    E.nom AS equipement_nom, U.nom AS utilisateur_nom,
+                    EXISTS (
+                        SELECT 1 FROM INCIDENT I
+                        WHERE I.id_equipement = R.id_equipement
+                            AND I.est_bloquant = 1
+                            AND I.statut IN ('OUVERT', 'EN_COURS')
+                    ) AS panne_active
+            FROM RESERVATION R
+                INNER JOIN EQUIPEMENT E ON E.id_equipement = R.id_equipement
+                INNER JOIN UTILISATEUR U ON U.id_utilisateur = R.id_utilisateur
+            WHERE R.a_verifier = 1
+                AND R.statut IN ('DEMANDEE', 'CONFIRMEE')
+                AND R.date_fin > NOW()
+            ORDER BY R.date_debut ASC"
+        );
+        $rows = $statement === false ? [] : $statement->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($rows as &$row) {
+            $row['panne_active'] = (int) $row['panne_active'] === 1;
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /** R3 : vrai si la machine a un incident bloquant actif (même définition que sp_creer_reservation). */
+    public function equipementEnPanneBloquante(int $idEquipement): bool
+    {
+        return $this->database->has('INCIDENT', [
+            'id_equipement' => $idEquipement,
+            'est_bloquant' => 1,
+            'statut' => ['OUVERT', 'EN_COURS'],
+        ]);
+    }
+
+    /**
+     * R3 : le technicien maintient la réservation, le marquage est retiré.
+     * Toutes les conditions sont dans l'UPDATE (vérification et écriture en une seule opération) :
+     * toujours marquée, active, non passée, et aucune panne bloquante active sur la machine.
+     * Retourne false si l'une d'elles n'est plus vraie au moment de l'écriture.
+     */
+    public function retirerMarquage(int $idReservation): bool
+    {
+        $statement = $this->database->pdo->prepare(
+            "UPDATE RESERVATION R
+            SET R.a_verifier = 0
+            WHERE R.id_reservation = :id
+                AND R.a_verifier = 1
+                AND R.statut IN ('DEMANDEE', 'CONFIRMEE')
+                AND R.date_fin > NOW()
+                AND NOT EXISTS (
+                    SELECT 1 FROM INCIDENT I
+                    WHERE I.id_equipement = R.id_equipement
+                        AND I.est_bloquant = 1
+                        AND I.statut IN ('OUVERT', 'EN_COURS')
+                )"
+        );
+        $statement->execute([':id' => $idReservation]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    /**
+     * R3 : le technicien annule une réservation à vérifier. Le marquage reste comme trace.
+     * Conditions dans l'UPDATE : retourne false si la réservation a changé entre-temps.
+     */
+    public function annulerApresVerification(int $idReservation): bool
+    {
+        $statement = $this->database->pdo->prepare(
+            "UPDATE RESERVATION
+            SET statut = 'ANNULEE'
+            WHERE id_reservation = :id
+                AND a_verifier = 1
+                AND statut IN ('DEMANDEE', 'CONFIRMEE')
+                AND date_fin > NOW()"
+        );
+        $statement->execute([':id' => $idReservation]);
+
+        return $statement->rowCount() === 1;
+    }
+
     public function updateStatut(int $idReservation, string $nouveauStatut): void
     {
         $this->database->update(

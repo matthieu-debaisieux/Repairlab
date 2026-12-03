@@ -36,6 +36,8 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
         .success { padding: .75rem; border: 1px solid #1b6e2d; color: #1b6e2d; border-radius: .25rem; }
         .badge-hs { color: #991b1b; font-weight: 600; }
         .badge-ok { color: #166534; font-weight: 600; }
+        .badge-panne { display: inline-block; margin-left: .4rem; padding: .1rem .5rem; border-radius: .25rem; background: #991b1b; color: #fff; font-size: .8rem; font-weight: 700; }
+        .incidents-actifs { display: block; font-size: .85rem; color: #555; }
     </style>
 </head>
 <body>
@@ -114,6 +116,8 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
             $id = (int) ($item['id'] ?? 0);
             $equipmentStatus = (string) ($item['status'] ?? '');
             $isHs = strtoupper($equipmentStatus) === 'HORS_SERVICE';
+            $panneBloquante = (int) ($item['a_panne_bloquante'] ?? 0) === 1;
+            $incidentsActifs = (int) ($item['incidents_actifs'] ?? 0);
             ?>
             <tr>
                 <td>
@@ -126,6 +130,12 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
                     <span class="<?= $isHs ? 'badge-hs' : 'badge-ok' ?>">
                         <?= $e($equipmentStatus) ?>
                     </span>
+                    <?php if ($panneBloquante): ?>
+                        <span class="badge-panne" title="Un incident bloquant est ouvert ou en cours sur cet équipement">Panne bloquante</span>
+                    <?php endif; ?>
+                    <?php if ($incidentsActifs > 0): ?>
+                        <span class="incidents-actifs"><?= $e($incidentsActifs) ?> incident<?= $incidentsActifs > 1 ? 's' : '' ?> actif<?= $incidentsActifs > 1 ? 's' : '' ?></span>
+                    <?php endif; ?>
                 </td>
                 <td>
                     <?= $e($item['localisation'] ?? '') ?>

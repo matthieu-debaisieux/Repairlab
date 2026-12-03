@@ -251,6 +251,65 @@ final class ReservationController
     }
 
     /**
+     * R3 : POST /technicien/reservations/{id}/verification ou POST /api/reservations/{id}/verification.
+     * Corps : decision = MAINTENIR ou ANNULER (+ csrf pour le formulaire HTML).
+     */
+    public function treatVerification(Request $request, Response $response, array $args): Response
+    {
+        $json = $this->wantsJson($request);
+        $user = $this->session->user();
+
+        if ($user === null) {
+            return $json
+                ? $this->error($response, 'UNAUTHENTICATED', 'Connexion requise.', 401)
+                : $this->redirect($response, '/login');
+        }
+
+        if ($json) {
+            try {
+                $input = JsonInput::readObject($request);
+            } catch (HttpInputException $exception) {
+                return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
+            }
+        } else {
+            $input = $request->getParsedBody();
+            $input = is_array($input) ? $input : [];
+
+            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
+                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
+
+                return $this->redirect($response, '/technicien');
+            }
+        }
+
+        $decision = is_string($input['decision'] ?? null) ? $input['decision'] : '';
+
+        try {
+            $updated = $this->reservationService->traiterVerification((int) ($args['id'] ?? 0), $decision, (string) $user['role']);
+        } catch (ReservationRefusee $refus) {
+            if ($json) {
+                return $this->error($response, $refus->reason, $refus->getMessage(), $refus->httpStatus);
+            }
+            $this->session->flash('error', $refus->getMessage());
+
+            return $this->redirect($response, '/technicien');
+        }
+
+        if ($json) {
+            return $this->json($response, ['data' => $updated]);
+        }
+
+        $this->session->flash(
+            'success',
+            strtoupper(trim($decision)) === 'ANNULER'
+                ? 'Réservation annulée après vérification.'
+                : 'Réservation maintenue : le marquage « à vérifier » est retiré.'
+        );
+
+        return $this->redirect($response, '/technicien');
+    }
+
+    /**
      * API ou non : décidé uniquement par l'adresse. Se fier à l'en-tête Accept permettrait de
      * contourner le contrôle CSRF des routes HTML.
      */

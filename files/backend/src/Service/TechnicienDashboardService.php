@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Repository\ReservationRepository;
 use Medoo\Medoo;
 
 final class TechnicienDashboardService
 {
+    private readonly ReservationRepository $reservations;
+
     public function __construct(
-        private readonly Medoo $database
+        private readonly Medoo $database,
+        ?ReservationRepository $reservations = null
     ) {
+        $this->reservations = $reservations ?? new ReservationRepository($database);
     }
 
     /**
@@ -72,6 +77,9 @@ final class TechnicienDashboardService
             ]
         );
 
+        // 4. R3 : réservations marquées « à vérifier » à traiter (maintien ou annulation)
+        $toCheckList = $this->reservations->findAVerifier();
+
         $pendingList = is_array($pendingReservations) ? $pendingReservations : [];
         $incidentsList = is_array($openIncidents) ? $openIncidents : [];
         $outList = is_array($outOfServiceEquipments) ? $outOfServiceEquipments : [];
@@ -81,10 +89,12 @@ final class TechnicienDashboardService
                 'pending_reservations_count' => count($pendingList),
                 'open_incidents_count' => count($incidentsList),
                 'out_of_service_count' => count($outList),
+                'to_check_reservations_count' => count($toCheckList),
             ],
             'pending_reservations' => $pendingList,
             'open_incidents' => $incidentsList,
             'out_of_service_equipments' => $outList,
+            'to_check_reservations' => $toCheckList,
         ];
     }
 }

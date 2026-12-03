@@ -113,6 +113,53 @@ final class ReservationService
     }
 
     /**
+     * R3 : un technicien traite une réservation marquée « à vérifier ».
+     *   MAINTENIR : retire le marquage ; refusé (409 PANNE_BLOQUANTE) tant que la panne bloquante est active.
+     *   ANNULER   : passe la réservation à ANNULEE ; le marquage est conservé comme trace.
+     *
+     * @return array<string, mixed>
+     * @throws ReservationRefusee
+     */
+    public function traiterVerification(int $idReservation, string $decision, string $roleUtilisateur): array
+    {
+        if (!in_array($roleUtilisateur, ['TECHNICIEN', 'ADMIN'], true)) {
+            throw ReservationRefusee::motif('ACCES_REFUSE', 403, 'Seul un technicien ou un administrateur peut traiter une réservation à vérifier.');
+        }
+
+        $decision = strtoupper(trim($decision));
+        if (!in_array($decision, ['MAINTENIR', 'ANNULER'], true)) {
+            throw ReservationRefusee::motif('STATUT_INVALIDE', 422, 'Décision inconnue : MAINTENIR ou ANNULER attendu.');
+        }
+
+        $reservation = $this->reservationRepository->findById($idReservation)
+            ?? throw ReservationRefusee::motif('RESERVATION_INTROUVABLE');
+
+        if ((int) $reservation['a_verifier'] !== 1) {
+            throw ReservationRefusee::motif('STATUT_INVALIDE', 422, 'Cette réservation n\'est pas marquée « à vérifier ».');
+        }
+        if (!in_array((string) $reservation['statut'], ['DEMANDEE', 'CONFIRMEE'], true)
+            || (int) ($reservation['est_passee'] ?? 0) === 1) {
+            throw ReservationRefusee::motif('TRANSITION_INVALIDE', 422, 'Cette réservation est déjà annulée, terminée ou passée.');
+        }
+
+        $modifieeEntreTemps = ReservationRefusee::motif('STATUT_INVALIDE', 422, 'La réservation a été modifiée entre-temps : rechargez la page.');
+
+        if ($decision === 'ANNULER') {
+            if (!$this->reservationRepository->annulerApresVerification($idReservation)) {
+                throw $modifieeEntreTemps;
+            }
+        } elseif (!$this->reservationRepository->retirerMarquage($idReservation)) {
+            // L'UPDATE n'a rien changé : on distingue une panne toujours active d'un autre changement.
+            if ($this->reservationRepository->equipementEnPanneBloquante((int) $reservation['id_equipement'])) {
+                throw ReservationRefusee::motif('PANNE_BLOQUANTE', 409, 'La machine est toujours en panne bloquante : la réservation ne peut pas être maintenue. Annulez-la ou attendez la résolution de l\'incident.');
+            }
+            throw $modifieeEntreTemps;
+        }
+
+        return $this->reservationRepository->findById($idReservation) ?? ['id_reservation' => $idReservation];
+    }
+
+    /**
      * Confirmation d'une demande (statut DEMANDEE) par un technicien ou un administrateur.
      * Depuis EV-MAT-01 plus aucun parcours ne crée de DEMANDEE : la fonction reste disponible
      * pour un usage futur (voir documentation/evolution-EV-MAT-01.md).

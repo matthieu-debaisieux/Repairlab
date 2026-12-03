@@ -30,6 +30,10 @@ return static function (
     $app->post('/technicien/reservations/{id:[0-9]+}/confirmer', [$reservations, 'confirm'])
         ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN']));
 
+    // R3 : traitement d'une réservation « à vérifier » (maintien ou annulation).
+    $app->post('/technicien/reservations/{id:[0-9]+}/verification', [$reservations, 'treatVerification'])
+        ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN']));
+
     $app->post('/reservations/{id:[0-9]+}/annuler', [$reservations, 'cancel'])
         ->add(new RequireRole($session, ['ADHERENT', 'TECHNICIEN', 'ADMIN']));
 
