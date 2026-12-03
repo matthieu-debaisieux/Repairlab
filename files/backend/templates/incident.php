@@ -2,6 +2,7 @@
 /** @var array<string, mixed> $incident */
 /** @var array<int, array<string, mixed>> $history */
 /** @var array<int, string> $actions */
+/** @var array<int, array<string, mixed>> $interventions */
 /** @var array<string, mixed> $user */
 /** @var string $csrf */
 /** @var ?string $flashError */
@@ -9,6 +10,7 @@
 
 $flashError = $flashError ?? null;
 $flashSuccess = $flashSuccess ?? null;
+$interventions = $interventions ?? [];
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $id = (int) $incident['id'];
 $isStaff = in_array((string) ($user['role'] ?? ''), ['TECHNICIEN', 'ADMIN'], true);
@@ -23,7 +25,15 @@ $isStaff = in_array((string) ($user['role'] ?? ''), ['TECHNICIEN', 'ADMIN'], tru
         body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
         nav { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
         form.box { display: grid; gap: .75rem; max-width: 480px; padding: 1rem; border: 1px solid #ccc; border-radius: .5rem; margin-bottom: 1rem; }
-        input, select, button { padding: .6rem .8rem; font: inherit; }
+        input, select, textarea, button { padding: .6rem .8rem; font: inherit; }
+        textarea { min-height: 4.5rem; resize: vertical; }
+        .intervention { border: 1px solid #ccc; border-radius: .5rem; padding: 1rem; margin-bottom: 1rem; }
+        .intervention h3 { margin-top: 0; }
+        .intervention dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; }
+        .intervention dt { font-weight: 600; }
+        .intervention dd { margin: 0; }
+        .vide { color: #6b7280; font-style: italic; }
+        .inline { display: inline; }
         table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
         th, td { border-bottom: 1px solid #ddd; padding: .65rem; text-align: left; }
         .error { padding: .75rem; border: 1px solid #b00020; color: #b00020; border-radius: .25rem; }
@@ -90,6 +100,69 @@ $isStaff = in_array((string) ($user['role'] ?? ''), ['TECHNICIEN', 'ADMIN'], tru
             </button>
         </form>
     <?php endif; ?>
+<?php endif; ?>
+
+<h2 id="interventions">Interventions</h2>
+<?php
+$incidentActif = in_array((string) $incident['status'], ['OUVERT', 'EN_COURS'], true);
+$champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '')
+    ? '<span class="vide">Non renseigné</span>'
+    : nl2br($e($v));
+?>
+<?php if ($interventions === []): ?>
+    <p>Aucune intervention pour le moment.</p>
+<?php endif; ?>
+
+<?php foreach ($interventions as $n => $iv): ?>
+    <?php
+    $idIv = (int) $iv['id'];
+    $enCours = (string) $iv['status'] === 'EN_COURS';
+    $noms = array_map(static fn (array $t): string => (string) $t['name'], $iv['technicians'] ?? []);
+    $base = '/incidents/' . $id . '/interventions/' . $idIv;
+    ?>
+    <section class="intervention">
+        <h3>Intervention n°<?= $n + 1 ?> — <?= $enCours ? 'en cours' : 'terminée' ?></h3>
+        <dl>
+            <dt>Début</dt><dd><?= $e($iv['started_at']) ?></dd>
+            <dt>Fin</dt><dd><?= $iv['ended_at'] !== null ? $e($iv['ended_at']) : '<span class="vide">—</span>' ?></dd>
+            <dt>Techniciens</dt><dd><?= $noms === [] ? '<span class="vide">—</span>' : $e(implode(', ', $noms)) ?></dd>
+            <?php if (!($isStaff && $enCours)): ?>
+                <dt>Diagnostic</dt><dd><?= $champ($iv['diagnostic']) ?></dd>
+                <dt>Action</dt><dd><?= $champ($iv['action']) ?></dd>
+                <dt>Résultat de test</dt><dd><?= $champ($iv['test_result']) ?></dd>
+            <?php endif; ?>
+        </dl>
+
+        <?php if ($isStaff && $enCours): ?>
+            <form class="box" method="post" action="<?= $e($base) ?>">
+                <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+                <label>Diagnostic
+                    <textarea name="diagnostic" maxlength="5000"><?= $e($iv['diagnostic'] ?? '') ?></textarea>
+                </label>
+                <label>Action effectuée
+                    <textarea name="action" maxlength="5000"><?= $e($iv['action'] ?? '') ?></textarea>
+                </label>
+                <label>Résultat de test
+                    <textarea name="resultatTest" maxlength="5000"><?= $e($iv['test_result'] ?? '') ?></textarea>
+                </label>
+                <button type="submit">Enregistrer le dossier</button>
+                <button type="submit" formaction="<?= $e($base) ?>/terminer">Enregistrer et terminer l'intervention</button>
+                <small>Le diagnostic est obligatoire pour terminer l'intervention.</small>
+            </form>
+        <?php endif; ?>
+    </section>
+<?php endforeach; ?>
+
+<?php if ($isStaff && $incidentActif): ?>
+    <form class="box" method="post" action="/incidents/<?= $id ?>/interventions">
+        <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+        <label>Premier diagnostic (facultatif)
+            <textarea name="diagnostic" maxlength="5000" placeholder="Ce que vous constatez en prenant en charge la machine."></textarea>
+        </label>
+        <button type="submit">Ouvrir une intervention</button>
+    </form>
+<?php elseif ($isStaff): ?>
+    <p class="vide">L'incident n'est plus actif : aucune nouvelle intervention possible.</p>
 <?php endif; ?>
 
 <h2>Historique des états (R6)</h2>

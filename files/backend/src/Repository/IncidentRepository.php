@@ -91,6 +91,12 @@ final class IncidentRepository
         );
     }
 
+    /** Nombre d'interventions encore EN_COURS sur l'incident. */
+    public function countInterventionsEnCours(int $id): int
+    {
+        return (int) $this->database->count('INTERVENTION', ['id_incident' => $id, 'etat' => 'EN_COURS']);
+    }
+
     /**
      * Change l'état. L'UPDATE n'a lieu que si l'état courant est toujours celui qui a été lu
      * Retourne false si l'état a changé entre-temps.

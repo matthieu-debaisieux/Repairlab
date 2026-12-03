@@ -62,6 +62,14 @@ return static function (
         // Seul un technicien ou un administrateur peut marquer un incident comme bloquant (R3).
         $group->post('/incidents/{id:[0-9]+}/bloquant', [$incidents, 'toggleBlocking'])
             ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN'], true));
+
+        // Interventions (socle) : ouverture, dossier, fin. Réservées au personnel.
+        $group->post('/incidents/{id:[0-9]+}/interventions', [$incidents, 'openIntervention'])
+            ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN'], true));
+        $group->post('/incidents/{id:[0-9]+}/interventions/{iid:[0-9]+}', [$incidents, 'updateIntervention'])
+            ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN'], true));
+        $group->post('/incidents/{id:[0-9]+}/interventions/{iid:[0-9]+}/terminer', [$incidents, 'finishIntervention'])
+            ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN'], true));
         
     })->add(new ApiWriteGuard());
 };

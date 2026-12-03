@@ -21,6 +21,8 @@ use Slim\Factory\AppFactory;
 use App\Controller\IncidentController;
 use App\Repository\IncidentRepository;
 use App\Service\IncidentService;
+use App\Repository\InterventionRepository;
+use App\Service\InterventionService;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -60,7 +62,8 @@ $incidentRepository = new IncidentRepository($database);
 $incidentController = new IncidentController(
     new IncidentService($incidentRepository),
     $session,
-    $renderer
+    $renderer,
+    new InterventionService(new InterventionRepository($database), $incidentRepository)
 );
 
 $reservationController = new    ReservationController( $reservationService, $session, $renderer, $incidentRepository);

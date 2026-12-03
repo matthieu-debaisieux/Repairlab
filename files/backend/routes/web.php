@@ -49,4 +49,12 @@ return static function (
     $app->post('/incidents/{id:[0-9]+}/bloquant', [$incidents, 'toggleBlocking'])
         ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN']));
 
+    // Interventions (socle) : ouverture, dossier, fin. Réservées au personnel.
+    $app->post('/incidents/{id:[0-9]+}/interventions', [$incidents, 'openIntervention'])
+        ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN']));
+    $app->post('/incidents/{id:[0-9]+}/interventions/{iid:[0-9]+}', [$incidents, 'updateIntervention'])
+        ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN']));
+    $app->post('/incidents/{id:[0-9]+}/interventions/{iid:[0-9]+}/terminer', [$incidents, 'finishIntervention'])
+        ->add(new RequireRole($session, ['TECHNICIEN', 'ADMIN']));
+
 };

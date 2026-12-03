@@ -1,7 +1,7 @@
 # Cahier des charges — RepairLab (La Fabrique Commune)
 
 Projet BTS SIO SLAM, semaine intensive du 23 au 27 novembre 2026.
-Dernière mise à jour : 24 novembre 2026.
+Dernière mise à jour : 3 décembre 2026.
 
 Règles retenues : **contractuelles** R1, R3, R6 ; **extensions** R8, R9, R10.
 
@@ -58,11 +58,12 @@ Aucune table de qualification, de stock de pièces ou de pointage n'est créée 
 **Décisions retenues.**
 - La priorité est une propriété d'une **plage horaire** d'un équipement, pas de la machine ni de la réservation.
 - On mémorise l'atelier concerné : son nom, sa date de début et sa date de fin (entité `CRENEAU_PRIORITAIRE`).
-- Une demande d'adhérent sur un créneau prioritaire passe à l'état `DEMANDEE`. Elle est ensuite validée par un technicien autorisé.
+- ~~Une demande d'adhérent sur un créneau prioritaire passe à l'état `DEMANDEE`. Elle est ensuite validée par un technicien autorisé.~~ Décision initiale, modifiée par EV-MAT-01.
+- **Modifié par EV-MAT-01 :** une demande d'adhérent sur un créneau prioritaire est refusée (`403 ATELIER_PRIORITAIRE`) ; aucune réservation n'est créée. Un technicien ou un administrateur qui réserve sur ce créneau affecte la machine à l'atelier : sa réservation est `CONFIRMEE` et rattachée au créneau. Détail : `documentation/evolution-EV-MAT-01.md`.
 - Une réservation sur un créneau ordinaire se confirme normalement.
 
 **Démo.** Créneau réservé à l'atelier impression ; deux profils, deux résultats.
-**Tests.** Adhérent : pas de confirmation ; technicien autorisé : confirmation ; créneau ordinaire : confirmation.
+**Tests.** Adhérent : pas de confirmation (refus `403 ATELIER_PRIORITAIRE` depuis EV-MAT-01) ; technicien autorisé : confirmation ; créneau ordinaire : confirmation.
 
 ### R3 — Panne bloquante
 
@@ -171,7 +172,7 @@ Les objets suivants sont des propositions à valider. Ils sont versionnés dans 
 
 ## 9. Contraintes techniques
 
-- PHP 8.2+, Slim 4, MariaDB, PDO/Medoo, architecture Contrôleur → Service → Repository.
+- PHP 8.2+, Slim 4, MySQL 8 (compatible 5.7.24+), PDO/Medoo, architecture Contrôleur → Service → Repository.
 - Les règles s'appliquent de la même façon via le formulaire et via l'API.
 - Front : React, Tailwind CSS et DaisyUI, à faire valider par l'enseignant. Aucune décision métier n'est prise côté navigateur.
 - Mots de passe hachés, CSRF sur les formulaires authentifiés, requêtes paramétrées, aucun secret dans Git.
@@ -193,15 +194,15 @@ Huit écrans : vitrine d'accueil, connexion, catalogue public, fiche équipement
 
 | Réf. | Scénario | Résultat attendu | Statut |
 |---|---|---|---|
-| R1-a | Adhérent sur créneau prioritaire | Pas de confirmation (`DEMANDEE`) | À faire |
-| R1-b | Technicien sur créneau prioritaire | Confirmé | À faire |
-| R1-c | Adhérent sur créneau ordinaire | Confirmé | À faire |
-| R3-a | Réservation sur machine avec incident bloquant | Refusée | À faire |
-| R3-b | Réservation existante lors d'un incident bloquant | Conservée et « à vérifier » | À faire |
-| R3-c | Incident résolu | Retour à la normale | À faire |
-| R6-a | Adhérent tente une clôture | 403 | À faire |
-| R6-b | Transition `OUVERT` vers `CLOTURE` | Refusée | À faire |
-| R6-c | Changement d'état valide | Trace dans l'historique | À faire |
+| R1-a | Adhérent sur créneau prioritaire | Pas de confirmation : refus `403 ATELIER_PRIORITAIRE` (modifié par EV-MAT-01, auparavant `DEMANDEE`) | Couvert (`test_reservation.php`, `test_ev_mat_01.php`, `test_recette_mardi.php`) |
+| R1-b | Technicien sur créneau prioritaire | Confirmé | Couvert (`test_reservation.php`, `test_recette_mardi.php`) |
+| R1-c | Adhérent sur créneau ordinaire | Confirmé | Couvert (`test_reservation.php`, `test_ev_mat_01.php`) |
+| R3-a | Réservation sur machine avec incident bloquant | Refusée | Couvert (`test_ev_mat_01.php` : `409 PANNE_BLOQUANTE`) |
+| R3-b | Réservation existante lors d'un incident bloquant | Conservée et « à vérifier » | Couvert (`test_r3_marquage.php`, `test_r3_traitement.php`) |
+| R3-c | Incident résolu | Retour à la normale | Couvert (`test_ev_mat_01.php`, `test_r3_traitement.php`) |
+| R6-a | Adhérent tente une clôture | 403 | Couvert (`test_r6_incidents.php` : transition par un adhérent, `403 ACCES_REFUSE`) |
+| R6-b | Transition `OUVERT` vers `CLOTURE` | Refusée | Couvert (`test_r6_incidents.php` : `403 TRANSITION_INTERDITE`) |
+| R6-c | Changement d'état valide | Trace dans l'historique | Couvert (`test_r6_incidents.php`) |
 | R8-a | Trois incidents techniques en 30 jours | `CONTROLE_REQUIS` | À faire |
 | R8-b | Incident de plus de 30 jours | Ignoré | À faire |
 | R9-a | Période réservée, en maintenance, libre | Statut et raison corrects | À faire |
@@ -224,7 +225,10 @@ Huit écrans : vitrine d'accueil, connexion, catalogue public, fiche équipement
 | Maintenance prioritaire sur hors service | La maintenance est plus précise et datée | R9 |
 | Dossier rattaché à l'intervention | C'est le travail du technicien | R10 |
 | Validation par un technicien autorisé | C'est l'énoncé : responsable ou technicien autorisé | R1 |
+| EV-MAT-01 : adhérent refusé sur créneau prioritaire (`403 ATELIER_PRIORITAIRE`), plus de `DEMANDEE` | Un motif de refus clair et distinct de `PANNE_BLOQUANTE` et `CRENEAU_OCCUPE` | R1 |
 | `EN_COURS` bloque les réservations | Une machine en réparation ne doit pas être réservée | R3 |
+| Un incident ne passe `RESOLU` qu'une fois ses interventions terminées (`422 INTERVENTIONS_EN_COURS`) | Un incident « résolu » avec un technicien encore au travail serait incohérent | R6 |
+| Terminer une intervention exige le diagnostic ; le dossier complet n'est exigé qu'à la remise en service | Une intervention peut finir sans réparation (pièce à commander) | R10 |
 | « À vérifier » conservé en historique | On ne perd jamais la trace d'une réservation touchée | R3 |
 | Date de signalement comme référence des 30 jours | Un incident ouvert n'a pas de date de fin | R8 |
 | Un seul rôle par utilisateur | Simplifie les droits | Socle |

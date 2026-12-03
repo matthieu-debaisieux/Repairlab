@@ -123,6 +123,11 @@ final class IncidentService
             throw IncidentRefuse::motif('VALIDATION_ERROR', 'Le motif ne doit pas dépasser 255 caractères.');
         }
 
+        // Un incident n'est résolu qu'une fois toutes ses interventions terminées.
+        if ($nouvelEtat === 'RESOLU' && $this->incidents->countInterventionsEnCours($id) > 0) {
+            throw IncidentRefuse::motif('INTERVENTIONS_EN_COURS');
+        }
+
         if (!$this->incidents->changeStatus($id, $actuel, $nouvelEtat, $idUtilisateur, $motif === '' ? null : $motif)) {
             throw IncidentRefuse::motif('ETAT_MODIFIE');
         }

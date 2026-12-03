@@ -1,17 +1,17 @@
 # RepairLab
 
-Application web de gestion d'atelier partagé (fablab) : catalogue d'équipements, réservations avec gestion des créneaux prioritaires, suivi des incidents et interventions, et tableau de bord technicien.
+Application web de gestion d'atelier partagé (fablab) : catalogue d'équipements, réservations avec gestion des créneaux prioritaires, suivi des incidents et tableau de bord technicien, interventions techniques (diagnostic, action, résultat de test).
 
 ## Règles métier retenues
 
 | Règle | Type | Principe |
 | --- | --- | --- |
-| R1 — Réservation prioritaire | Contractuelle | Certains créneaux sont réservés aux ateliers encadrés : un adhérent obtient une demande (`DEMANDEE`), un technicien confirme. Évolution `EV-MAT-01` (`ATELIER_PRIORITAIRE`). |
-| R3 — Panne bloquante | Contractuelle | Un incident bloquant interdit les nouvelles réservations (`409 PANNE_BLOQUANTE`) et signale les réservations futures existantes (`a_verifier`). |
-| R6 — Procédure d'un incident | Contractuelle | Cycle de vie strict `OUVERT → EN_COURS → RESOLU → CLOTURE`, retour arrière tracé avec motif obligatoire. |
-| R8 — Trois pannes en trente jours | Extension | Indicateur `CONTROLE_REQUIS` calculé automatiquement. |
-| R9 — Disponibilité expliquée | Extension | Statut précis avec la raison de disponibilité/indisponibilité. |
-| R10 — Validation qualité | Extension | Dossier d'intervention complet exigé avant la remise en service d'un équipement. |
+| R1 — Réservation prioritaire | Contractuelle | Certains créneaux sont réservés aux ateliers encadrés. Depuis l'évolution `EV-MAT-01`, un adhérent sur un tel créneau est refusé (`403 ATELIER_PRIORITAIRE`) ; un technicien ou un administrateur obtient une réservation `CONFIRMEE` rattachée au créneau. Voir [documentation/evolution-EV-MAT-01.md](documentation/evolution-EV-MAT-01.md). |
+| R3 — Panne bloquante | Contractuelle | Un incident bloquant actif interdit les nouvelles réservations (`409 PANNE_BLOQUANTE`) et marque « à vérifier » les réservations à venir (`a_verifier`). Un technicien traite ensuite chaque réservation marquée : maintien ou annulation. |
+| R6 — Procédure d'un incident | Contractuelle | Cycle de vie strict `OUVERT → EN_COURS → RESOLU → CLOTURE`. Le seul retour arrière est la réouverture, avec motif obligatoire, tracée par un trigger. |
+| R8 — Trois pannes en trente jours | Extension | Indicateur mémorisé (`EQUIPEMENT.controle_requis`), levé par un contrôle documenté (table `CONTROLE`). Colonne et table présentes en base ; règle pas encore implémentée. |
+| R9 — Disponibilité expliquée | Extension | Statut précis avec la raison de disponibilité ou d'indisponibilité. Pas encore implémentée. |
+| R10 — Validation qualité | Extension | Dossier d'intervention complet exigé avant la remise en service d'un équipement. Pas encore implémentée. |
 
 ## Technologies
 
@@ -22,21 +22,25 @@ Application web de gestion d'atelier partagé (fablab) : catalogue d'équipement
 
 ## Structure du dépôt
 
+Le code applicatif se trouve dans `files/backend/`. Les chemins ci-dessous sont relatifs à ce dossier, sauf `documentation/` qui est à la racine.
+
 * `database/` — Scripts SQL à exécuter impérativement dans l'ordre numérique :
   * `01_schema.sql` : création des tables, clés étrangères et contraintes d'intégrité
   * `02_seed.sql` : jeu de données initial et comptes de démonstration
-  * `03_procedures.sql` : procédures stockées (création de réservation, contrôle de chevauchement)
+  * `03_procedures.sql` : procédure stockée `sp_creer_reservation` (contrôles de dates, d'équipement, de panne bloquante et de chevauchement, puis insertion)
   * `04_triggers.sql` : déclencheurs SQL (traçabilité automatique dans `HISTORIQUE_INCIDENT`)
   * `05_views.sql` : vues SQL exploitées par les repositories (`v_equipements_catalogue`, `v_incidents_suivi`)
-* `src/` — Code applicatif PHP (`Domain`, `Repository`, `Service`, `Middleware`, `Controller`)
-* `routes/` — Définition des routes web et API JSON
-* `templates/` — Gabarits PHP (`home.php`, `mon-espace.php`, `technicien.php`, fiches équipements et incidents)
+* `src/` — Code applicatif PHP (`Controller`, `Service`, `Repository`, `Domain`, `Middleware`, `Http`, `Database`)
+* `routes/` — Définition des routes web (`web.php`, `auth.php`) et de l'API JSON (`api.php`)
+* `templates/` — Gabarits PHP : `home.php` (catalogue), `equipement.php` (fiche), `login.php`, `mon-espace.php` (espace personnel), `espace.php` (tableau de bord technicien), `incident.php` (détail d'un incident)
 * `tests/` — Scripts de vérification automatisés et tests de recette
-* `documentation/` — Cahier des charges, MCD/MLD, contrat API et notes d'évolution (`evolution-EV-MAT-01.md`)
+* `documentation/` (racine) — Cahier des charges, contrat API, architecture et notes d'évolution (`evolution-EV-MAT-01.md`)
 
 ## Installation et reconstruction de la base
 
-Prérequis : PHP 8.2+ avec l'extension `pdo_mysql`, Composer et un serveur MySQL (5.7.24+ ou 8.0+).
+Prérequis : PHP 8.2+ avec les extensions `pdo_mysql` et `mbstring`, Composer et un serveur MySQL (5.7.24+ ou 8.0+).
+
+Les commandes suivantes se lancent depuis `files/backend/`. Copiez d'abord `.env.example` en `.env` et renseignez l'accès à la base.
 
 1. **Reconstruire la base de données neuve** en exécutant les 5 scripts SQL dans l'ordre strict :
 
@@ -62,6 +66,12 @@ composer install
 composer test:db
 ```
 
+4. **Démarrer le serveur de développement** (http://127.0.0.1:8080) :
+
+```bash
+composer serve
+```
+
 ## Comptes de démonstration
 
 | E-mail | Rôle |
@@ -75,43 +85,70 @@ composer test:db
 
 ## Pages et API
 
+Les routes HTML et les routes `/api/...` appellent les mêmes services : une règle métier donne le même refus dans les deux canaux. Les formulaires HTML exigent un jeton CSRF ; les écritures de l'API exigent `Content-Type: application/json`. Le détail de l'API est dans [documentation/technique/contrat-api.md](documentation/technique/contrat-api.md).
+
 ### Pages Web
 | Route | Accès | Description |
 | --- | --- | --- |
-| `GET /` | Public | Catalogue public des équipements avec recherche et filtres |
-| `GET /equipements/{id}` | Public | Fiche détaillée d'un équipement et signalement d'incident |
+| `GET /`, `GET /equipements` | Public | Catalogue public des équipements avec recherche et filtres, badge « Panne bloquante » |
+| `GET /equipements/{id}` | Public | Fiche d'un équipement : créneaux déjà pris, formulaire de réservation, formulaire de signalement d'incident |
 | `GET /login`, `POST /login`, `POST /logout` | Public / Connecté | Authentification et déconnexion |
-| `GET /mon-espace` | Connecté | Espace personnel (réservations, incidents signalés, filtres) |
-| `GET /technicien` | Technicien / Admin | Tableau de bord technicien (demandes à confirmer, incidents, suivi) |
-| `GET /incidents/{id}` | Connecté (auteur ou Tech/Admin) | Détail d'un incident, historique des états et interventions |
+| `GET /mon-espace` | Connecté | Espace personnel : réservations (avec mention « À vérifier (panne) ») et incidents |
+| `GET /technicien` | Technicien / Admin | Tableau de bord technicien : demandes `DEMANDEE`, réservations à vérifier (R3), incidents actifs, machines hors service |
+| `GET /incidents/{id}` | Connecté (auteur ou Tech/Admin) | Détail d'un incident, historique des états, actions technicien (transition, panne bloquante), interventions et leur dossier |
 
-### Endpoints API JSON & Actions métier
+### Actions des formulaires HTML
 | Méthode & Route | Accès | Description |
 | --- | --- | --- |
-| `GET /api/equipment`, `GET /api/equipment/{id}` | Public | Consultation du catalogue et des fiches au format JSON |
-| `POST /api/reservations` | Connecté | Création d'une réservation (contrôle R1, R3 et chevauchements) |
-| `POST /reservations/{id}/annuler` | Connecté (propriétaire ou Tech/Admin) | Annulation d'une réservation |
-| `POST /reservations/{id}/confirmer` | Technicien / Admin | Confirmation d'une demande en attente (`DEMANDEE → CONFIRMEE`) |
+| `POST /reservations` | Connecté | Création d'une réservation (R1, R3, chevauchements) |
+| `POST /reservations/{id}/annuler` | Connecté (propriétaire ou Tech/Admin) | Annulation d'une réservation à venir |
+| `POST /technicien/reservations/{id}/confirmer` | Technicien / Admin | Confirmation d'une demande (`DEMANDEE → CONFIRMEE`) |
+| `POST /technicien/reservations/{id}/verification` | Technicien / Admin | Traitement R3 d'une réservation « à vérifier » : `MAINTENIR` ou `ANNULER` |
 | `POST /incidents` | Connecté | Signalement d'un nouvel incident |
 | `POST /incidents/{id}/transition` | Technicien / Admin | Changement d'état (avancement ou réouverture avec motif) |
 | `POST /incidents/{id}/bloquant` | Technicien / Admin | Qualification ou levée du caractère bloquant (R3) |
+| `POST /incidents/{id}/interventions` | Technicien / Admin | Ouverture d'une intervention (incident `OUVERT` ou `EN_COURS`), premier diagnostic facultatif |
+| `POST /incidents/{id}/interventions/{iid}` | Technicien / Admin | Dossier de l'intervention : diagnostic, action effectuée, résultat de test |
+| `POST /incidents/{id}/interventions/{iid}/terminer` | Technicien / Admin | Fin de l'intervention (diagnostic obligatoire) ; enregistre d'abord les champs envoyés |
+
+### Endpoints API JSON
+| Méthode & Route | Accès | Description |
+| --- | --- | --- |
+| `GET /api/health` | Public | Test de disponibilité (`{"status": "ok"}`) |
+| `GET /api/equipment`, `GET /api/equipment/{id}` | Public | Catalogue et fiche d'un équipement |
+| `GET /api/reservations` | Connecté | Réservations de l'utilisateur connecté |
+| `POST /api/reservations` | Connecté | Création d'une réservation (R1, R3, chevauchements) |
+| `POST /api/reservations/{id}/annuler` | Connecté (propriétaire ou Tech/Admin) | Annulation d'une réservation à venir |
+| `POST /api/reservations/{id}/confirmer` | Technicien / Admin | Confirmation d'une demande (`DEMANDEE → CONFIRMEE`) |
+| `POST /api/reservations/{id}/verification` | Technicien / Admin | Traitement R3 : `MAINTENIR` ou `ANNULER` |
+| `GET /api/incidents/{id}` | Connecté (auteur ou Tech/Admin) | Incident, historique, actions possibles et interventions |
+| `POST /api/incidents` | Connecté | Signalement d'un nouvel incident |
+| `POST /api/incidents/{id}/transition` | Technicien / Admin | Changement d'état (R6) |
+| `POST /api/incidents/{id}/bloquant` | Technicien / Admin | Qualification ou levée du caractère bloquant (R3) |
+| `POST /api/incidents/{id}/interventions` | Technicien / Admin | Ouverture d'une intervention |
+| `POST /api/incidents/{id}/interventions/{iid}` | Technicien / Admin | Mise à jour du dossier d'intervention |
+| `POST /api/incidents/{id}/interventions/{iid}/terminer` | Technicien / Admin | Fin de l'intervention |
 
 ## Tests automatisés
 
-La commande `composer test:db` exécute la batterie de tests d'intégration sur la base de données (avec nettoyage automatique restaurant l'état initial du jeu d'essai) :
-* **Catalogue** (`test_catalogue_filtres.php`) : recherche par mot-clé, localisation, catégorie, statut et visibilité publique.
-* **Réservations & R1** (`test_reservation.php`) : créneaux ordinaires/prioritaires (`ATELIER_PRIORITAIRE`), chevauchements (`409`), dates invalides (`422`).
-* **Recette globale** (`test_recette_mardi.php`) : parcours complet adhérent et technicien.
-* **Cycle de vie incidents & R6** (`test_r6_incidents.php`) : machine à états `INC-MAT-01`, triggers d'historique, motif obligatoire à la réouverture, blocage R3.
+La commande `composer test:db` exécute la batterie de tests d'intégration sur la base de données. Chaque script crée ses propres lignes, les supprime à la fin et affiche un bilan `PASS / FAIL` :
+* **Catalogue** (`test_catalogue_filtres.php`) : recherche par mot-clé, catégorie, statut et visibilité publique ; bilan final.
+* **Réservations & R1** (`test_reservation.php`) : créneau ordinaire, créneau prioritaire (`403 ATELIER_PRIORITAIRE` pour un adhérent, `CONFIRMEE` pour un technicien), chevauchement (`409 CRENEAU_OCCUPE`), dates invalides (`422`), annulation d'une réservation passée refusée.
+* **Recette globale** (`test_recette_mardi.php`) : parcours adhérent et technicien.
+* **Cycle de vie incidents & R6** (`test_r6_incidents.php`) : machine à états `INC-MAT-01`, triggers d'historique, motif obligatoire à la réouverture, qualification bloquante R3.
 * **Confirmation technicien** (`test_confirmation_demande.php`) : contrôle des rôles, conflits de créneaux et statuts invalides.
-* **Évolution EV-MAT-01** (`test_ev_mat_01.php`) : validation des règles et statuts HTTP de l'évolution.
-* **Marquage R3** (`test_r3_marquage.php`) : une panne bloquante marque « à vérifier » les réservations à venir (DEMANDEE/CONFIRMEE) ; le marquage n'est jamais effacé automatiquement.
+* **Évolution EV-MAT-01** (`test_ev_mat_01.php`) : trois motifs de refus distincts, statuts HTTP et ordre des contrôles.
+* **Marquage R3** (`test_r3_marquage.php`) : une panne bloquante marque « à vérifier » les réservations à venir (`DEMANDEE`/`CONFIRMEE`) ; le marquage n'est jamais effacé automatiquement.
+* **Traitement R3** (`test_r3_traitement.php`) : maintien refusé pendant la panne (`409 PANNE_BLOQUANTE`), annulation possible, maintien après résolution, droits et décisions invalides.
+* **Interventions** (`test_interventions.php`) : ouverture réservée au personnel et à un incident actif, dossier (champ absent conservé, champ vide effacé, retours à la ligne CRLF), participants `PARTICIPER`, fin refusée sans diagnostic (`422 DIAGNOSTIC_REQUIS`), lecture seule après la fin, incident non résolu tant qu'une intervention est en cours (`422 INTERVENTIONS_EN_COURS`), vue `v_incidents_suivi`.
+
+La commande `composer test` lance un test sans base (`http-input.php`) sur la lecture du JSON.
 
 ## Sécurité
 
 * **Protection SQL :** Requêtes préparées via Medoo et PDO (nettoyage systématique des variables de session SQL `@app_user_id` et `@motif_changement` après transaction).
 * **Protection XSS :** Échappement systématique des données affichées dans les gabarits HTML.
-* **Protection CSRF :** Validation des jetons CSRF sur les formulaires et actions d'écriture (non contournable via l'en-tête `Accept: application/json`).
+* **Protection CSRF :** Jeton CSRF sur les formulaires HTML. Le canal JSON est choisi par l'adresse (`/api/...`), pas par l'en-tête `Accept`. Les écritures de l'API exigent `Content-Type: application/json` et une origine identique si l'en-tête `Origin` est présent.
 * **Contrôle d'accès (RBAC) :** Vérification stricte des rôles (`ADHERENT`, `TECHNICIEN`, `ADMIN`) et de la propriété des ressources.
 
 ## Avancement du projet
@@ -123,10 +160,13 @@ La commande `composer test:db` exécute la batterie de tests d'intégration sur 
 | Authentification, gestion des rôles et sécurité (CSRF, XSS, RBAC) | Terminé |
 | Catalogue public, recherche, filtres et API JSON | Terminé |
 | Réservations, créneaux prioritaires (R1), annulation et confirmation technicien | Terminé |
-| Évolution `EV-MAT-01` (code et tests automatisés) | Terminé (documentation à finaliser) |
+| Évolution `EV-MAT-01` (code, tests automatisés et documentation) | Terminé |
 | Cycle de vie des incidents (`R6` / `INC-MAT-01`) et blocage des réservations (`R3`) | Terminé |
-| Formulaire HTML de signalement d'incident & marquage `a_verifier` (R3) | En cours |
-| Gestion des interventions techniques (`INTERVENTION` / `PARTICIPER`) | En cours |
+| Formulaire HTML de signalement d'incident | Terminé |
+| Marquage `a_verifier` des réservations (R3) | Terminé |
+| Traitement technicien des réservations à vérifier (R3) | Terminé |
+| Badge « Panne bloquante » sur le catalogue et la fiche | Terminé |
+| Gestion des interventions techniques (`INTERVENTION` / `PARTICIPER`) : diagnostic, action, résultat de test, état | Terminé |
 | Extensions (`R8`, `R9`, `R10`) et finalisation recette / démonstration | À faire |
 
 ## Auteur

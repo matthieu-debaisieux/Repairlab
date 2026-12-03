@@ -11,6 +11,7 @@ use App\Http\JsonResponder;
 use App\Http\Session;
 use App\Http\ViewRenderer;
 use App\Service\IncidentService;
+use App\Service\InterventionService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -23,7 +24,8 @@ final class IncidentController
     public function __construct(
         private IncidentService $incidentService,
         private Session $session,
-        private ViewRenderer $renderer
+        private ViewRenderer $renderer,
+        private ?InterventionService $interventionService = null
     ) {
     }
 
@@ -59,6 +61,9 @@ final class IncidentController
             return $this->redirect($response, '/mon-espace');
         }
 
+        // L'accès à l'incident vient d'être vérifié : ses interventions suivent les mêmes droits de lecture.
+        $data['interventions'] = $this->interventionService?->listerPourIncident($id) ?? [];
+
         if ($json) {
             return $this->json($response, ['data' => $data], 200);
         }
@@ -67,6 +72,7 @@ final class IncidentController
             'incident' => $data['incident'],
             'history' => $data['history'],
             'actions' => $data['actions'],
+            'interventions' => $data['interventions'],
             'user' => $user,
             'csrf' => $this->session->csrfToken(),
             'flashError' => $this->session->pullFlash('error'),
@@ -281,6 +287,148 @@ final class IncidentController
         $this->session->flash('success', $message);
 
         return $this->redirect($response, $back);
+    }
+
+    /** POST /incidents/{id}/interventions (ou /api/...) : ouvre une intervention. Corps : diagnostic (facultatif). */
+    public function openIntervention(Request $request, Response $response, array $args): Response
+    {
+        $idIncident = (int) ($args['id'] ?? 0);
+
+        return $this->handleIntervention($request, $response, $idIncident, function (array $input, array $user) use ($idIncident): array {
+            return $this->interventionService()->ouvrir(
+                $idIncident,
+                $this->optionalText($input, 'diagnostic'),
+                (int) $user['id'],
+                (string) $user['role']
+            );
+        }, 'Intervention ouverte.', 201);
+    }
+
+    /** POST /incidents/{id}/interventions/{iid} : met à jour le dossier (diagnostic, action, resultatTest). */
+    public function updateIntervention(Request $request, Response $response, array $args): Response
+    {
+        $idIncident = (int) ($args['id'] ?? 0);
+        $idIntervention = (int) ($args['iid'] ?? 0);
+
+        return $this->handleIntervention($request, $response, $idIncident, function (array $input, array $user) use ($idIncident, $idIntervention): array {
+            return $this->interventionService()->renseignerDossier(
+                $idIncident,
+                $idIntervention,
+                $this->optionalText($input, 'diagnostic'),
+                $this->optionalText($input, 'action'),
+                $this->optionalText($input, 'resultatTest'),
+                (int) $user['id'],
+                (string) $user['role']
+            );
+        }, 'Dossier d\'intervention enregistré.', 200);
+    }
+
+    /**
+     * POST /incidents/{id}/interventions/{iid}/terminer : termine l'intervention (diagnostic requis).
+     * Si la requête contient des champs du dossier (bouton « Enregistrer et terminer » du formulaire),
+     * ils sont d'abord enregistrés : le technicien ne perd pas une saisie non enregistrée.
+     */
+    public function finishIntervention(Request $request, Response $response, array $args): Response
+    {
+        $idIncident = (int) ($args['id'] ?? 0);
+        $idIntervention = (int) ($args['iid'] ?? 0);
+
+        return $this->handleIntervention($request, $response, $idIncident, function (array $input, array $user) use ($idIncident, $idIntervention): array {
+            if (array_intersect_key($input, array_flip(['diagnostic', 'action', 'resultatTest'])) !== []) {
+                $this->interventionService()->renseignerDossier(
+                    $idIncident,
+                    $idIntervention,
+                    $this->optionalText($input, 'diagnostic'),
+                    $this->optionalText($input, 'action'),
+                    $this->optionalText($input, 'resultatTest'),
+                    (int) $user['id'],
+                    (string) $user['role']
+                );
+            }
+
+            return $this->interventionService()->terminer($idIncident, $idIntervention, (int) $user['id'], (string) $user['role']);
+        }, 'Intervention terminée.', 200);
+    }
+
+    /**
+     * Partie commune aux actions sur les interventions : authentification, lecture du corps
+     * (JSON pour l'API, formulaire + CSRF pour le HTML), refus métier, puis réponse JSON ou redirection.
+     *
+     * @param callable(array, array): array $action
+     */
+    private function handleIntervention(
+        Request $request,
+        Response $response,
+        int $idIncident,
+        callable $action,
+        string $successMessage,
+        int $successStatus
+    ): Response {
+        $json = $this->wantsJson($request);
+        $user = $this->session->user();
+        $back = '/incidents/' . $idIncident;
+
+        if ($user === null) {
+            if ($json) {
+                return $this->error($response, 'UNAUTHENTICATED', 'Connexion requise.', 401);
+            }
+
+            return $this->redirect($response, '/login');
+        }
+
+        if ($json) {
+            try {
+                $input = JsonInput::readObject($request);
+            } catch (HttpInputException $exception) {
+                return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
+            }
+        } else {
+            $input = $request->getParsedBody();
+            $input = is_array($input) ? $input : [];
+
+            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
+                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
+
+                return $this->redirect($response, $back);
+            }
+        }
+
+        try {
+            $result = $action($input, $user);
+        } catch (IncidentRefuse $refus) {
+            if ($json) {
+                return $this->error($response, $refus->reason, $refus->getMessage(), $refus->httpStatus);
+            }
+            $this->session->flash('error', $refus->getMessage());
+
+            return $this->redirect($response, $back);
+        }
+
+        if ($json) {
+            return $this->json($response, ['data' => $result], $successStatus);
+        }
+
+        $this->session->flash('success', $successMessage);
+
+        return $this->redirect($response, $back . '#interventions');
+    }
+
+    private function interventionService(): InterventionService
+    {
+        return $this->interventionService ?? throw new \LogicException('InterventionService non configuré.');
+    }
+
+    /** Champ texte facultatif : null si absent (valeur conservée), chaîne sinon ; tout autre type est refusé. */
+    private function optionalText(array $input, string $key): ?string
+    {
+        if (!array_key_exists($key, $input) || $input[$key] === null) {
+            return null;
+        }
+        if (!is_string($input[$key])) {
+            throw IncidentRefuse::motif('VALIDATION_ERROR', "Le champ $key doit être une chaîne de caractères.");
+        }
+
+        return $input[$key];
     }
 
     private function wantsJson(Request $request): bool

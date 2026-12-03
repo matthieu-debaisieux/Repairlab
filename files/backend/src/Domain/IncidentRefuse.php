@@ -23,6 +23,11 @@ final class IncidentRefuse extends RuntimeException
         'INCIDENT_CLOS' => [422, 'Cet incident n\'est plus actif.'],
         'ETAT_MODIFIE' => [409, 'L\'incident a été modifié entre-temps : rechargez la page.'],
         'VALIDATION_ERROR' => [422, 'Données invalides.'],
+        // Interventions (socle) : dossier diagnostic / action / résultat de test
+        'INTERVENTION_INTROUVABLE' => [404, 'Intervention introuvable.'],
+        'INTERVENTION_TERMINEE' => [422, 'Cette intervention est terminée : son dossier ne peut plus être modifié.'],
+        'DIAGNOSTIC_REQUIS' => [422, 'Renseignez au moins le diagnostic avant de terminer l\'intervention.'],
+        'INTERVENTIONS_EN_COURS' => [422, 'Terminez les interventions en cours avant de déclarer l\'incident résolu.'],
     ];
 
     private function __construct(
