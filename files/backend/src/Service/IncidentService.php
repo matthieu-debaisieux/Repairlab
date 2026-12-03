@@ -130,7 +130,11 @@ final class IncidentService
         return $this->incidents->find($id) ?? $incident;
     }
 
-    /** R3 : un technicien décide si un incident actif bloque les réservations de la machine. */
+    /**
+     * R3 : un technicien décide si un incident actif bloque les réservations de la machine.
+     * Quand l'incident devient bloquant, les réservations à venir sont marquées « à vérifier » ;
+     * leur nombre est renvoyé dans la clé marked_reservations.
+     */
     public function definirBloquant(int $id, bool $bloquant, string $role): array
     {
         if (!$this->estPersonnel($role)) {
@@ -143,9 +147,12 @@ final class IncidentService
             throw IncidentRefuse::motif('INCIDENT_CLOS');
         }
 
-        $this->incidents->setBlocking($id, $bloquant);
+        $marquees = $this->incidents->setBlocking($id, $bloquant);
 
-        return $this->incidents->find($id) ?? $incident;
+        $resultat = $this->incidents->find($id) ?? $incident;
+        $resultat['marked_reservations'] = $marquees;
+
+        return $resultat;
     }
 
     private function estPersonnel(string $role): bool

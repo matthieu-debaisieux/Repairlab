@@ -117,6 +117,11 @@ final class IncidentRepository
             );
             $changed = $statement->rowCount() === 1;
 
+            // R3 : un incident bloquant rouvert bloque de nouveau la machine.
+            if ($changed && $newStatus === 'OUVERT') {
+                $this->marquerReservationsAVerifier($id);
+            }
+
             $pdo->exec('SET @app_user_id = NULL, @motif_changement = NULL');
             $pdo->commit();
 
@@ -130,9 +135,52 @@ final class IncidentRepository
         }
     }
 
-    public function setBlocking(int $id, bool $blocking): void
+    /**
+     * Qualifie ou lève le caractère bloquant (R3).
+     * Si l'incident devient bloquant, les réservations à venir de la machine sont marquées « à vérifier »
+     * dans la même transaction. Retourne le nombre de réservations nouvellement marquées.
+     */
+    public function setBlocking(int $id, bool $blocking): int
     {
-        $this->database->update('INCIDENT', ['est_bloquant' => $blocking ? 1 : 0], ['id_incident' => $id]);
+        $pdo = $this->database->pdo;
+        $pdo->beginTransaction();
+
+        try {
+            $this->database->update('INCIDENT', ['est_bloquant' => $blocking ? 1 : 0], ['id_incident' => $id]);
+            $marquees = $blocking ? $this->marquerReservationsAVerifier($id) : 0;
+            $pdo->commit();
+
+            return $marquees;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * R3 : marque « à vérifier » les réservations encore à venir ou en cours (DEMANDEE / CONFIRMEE)
+     * de la machine, seulement si l'incident est bloquant et actif.
+     * Décision d'équipe : le marquage n'est jamais effacé automatiquement (ni à la résolution, ni à la levée du blocage) :
+     * un technicien doit vérifier chaque réservation.
+     */
+    private function marquerReservationsAVerifier(int $idIncident): int
+    {
+        $statement = $this->database->pdo->prepare(
+            "UPDATE RESERVATION R
+                INNER JOIN INCIDENT I ON I.id_equipement = R.id_equipement
+            SET R.a_verifier = 1
+            WHERE I.id_incident = :id
+                AND I.est_bloquant = 1
+                AND I.statut IN ('OUVERT', 'EN_COURS')
+                AND R.statut IN ('DEMANDEE', 'CONFIRMEE')
+                AND R.date_fin > NOW()
+                AND R.a_verifier = 0"
+        );
+        $statement->execute([':id' => $idIncident]);
+
+        return $statement->rowCount();
     }
 
     /** Liste les incidents : tous pour TECHNICIEN/ADMIN, ou ceux signalés par l'utilisateur. */

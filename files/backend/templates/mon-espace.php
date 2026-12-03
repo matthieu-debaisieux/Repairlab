@@ -30,6 +30,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
         button { padding: .4rem .7rem; font: inherit; cursor: pointer; }
         .error { padding: .75rem; border: 1px solid #b00020; color: #b00020; border-radius: .25rem; }
         .success { padding: .75rem; border: 1px solid #1b6e2d; color: #1b6e2d; border-radius: .25rem; }
+        .a-verifier { color: #92400e; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -105,7 +106,12 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
                 </td>
                 <td><?= $e($debut) ?></td>
                 <td><?= $e($fin) ?></td>
-                <td><strong><?= $e($statut) ?></strong></td>
+                <td>
+                    <strong><?= $e($statut) ?></strong>
+                    <?php if ((int) ($res['a_verifier'] ?? $res['to_check'] ?? 0) === 1 && in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true)): ?>
+                        <br><span class="a-verifier" title="Une panne bloquante a été déclarée sur cette machine : un technicien doit vérifier cette réservation.">À vérifier (panne)</span>
+                    <?php endif; ?>
+                </td>
                 <td>
                     <?php if ($resId > 0 && !in_array($statut, ['ANNULEE', 'TERMINEE'], true)): ?>
                         <form class="inline" method="post" action="/reservations/<?= $resId ?>/annuler">
@@ -136,7 +142,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
 </div>
 
 <?php if (empty($incidents)): ?>
-    <p>Aucun incident listé ici. Tu peux ouvrir directement un ticket via <a href="/incidents/1">/incidents/{id}</a> ou signaler un problème depuis la fiche d'un équipement.</p>
+    <p>Vous n'avez signalé aucun incident. Pour signaler un problème, ouvrez la fiche de la machine depuis le <a href="/equipements">catalogue</a>.</p>
 <?php else: ?>
     <table id="table-incidents">
         <thead>

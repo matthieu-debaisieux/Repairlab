@@ -274,7 +274,11 @@ final class IncidentController
             return $this->json($response, ['data' => $updated], 200);
         }
 
-        $this->session->flash('success', $bloquant ? 'Incident qualifié en panne bloquante.' : 'Blocage levé sur l\'incident.');
+        $marquees = (int) ($updated['marked_reservations'] ?? 0);
+        $message = $bloquant
+            ? 'Incident qualifié en panne bloquante.' . ($marquees > 0 ? " $marquees réservation(s) à venir marquée(s) « à vérifier »." : '')
+            : 'Blocage levé sur l\'incident. Les éventuelles réservations marquées « à vérifier » restent à contrôler.';
+        $this->session->flash('success', $message);
 
         return $this->redirect($response, $back);
     }

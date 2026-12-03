@@ -19,8 +19,10 @@
     <style>
         body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
         nav { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
-        form.reserver { display: grid; gap: .75rem; max-width: 420px; padding: 1rem; border: 1px solid #ccc; border-radius: .5rem; }
-        input, select, button { padding: .65rem; font: inherit; }
+        form.reserver, form.signaler { display: grid; gap: .75rem; max-width: 420px; padding: 1rem; border: 1px solid #ccc; border-radius: .5rem; }
+        input, select, textarea, button { padding: .65rem; font: inherit; }
+        textarea { min-height: 6rem; resize: vertical; }
+        fieldset { border: none; padding: 0; margin: 0; display: flex; gap: 1rem; flex-wrap: wrap; }
         table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
         th, td { border-bottom: 1px solid #ddd; padding: .65rem; text-align: left; }
         .error { padding: .75rem; border: 1px solid #b00020; color: #b00020; border-radius: .25rem; }
@@ -81,6 +83,28 @@
             <input type="datetime-local" name="fin" required>
         </label>
         <button type="submit">Réserver</button>
+    </form>
+<?php endif; ?>
+
+<h2 id="signaler">Signaler un problème</h2>
+<?php if ($user === null): ?>
+    <p><a href="/login">Connectez-vous</a> pour signaler un problème sur cette machine.</p>
+<?php else: ?>
+    <form class="signaler" method="post" action="/incidents">
+        <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+        <input type="hidden" name="equipmentId" value="<?= (int) $equipment['id'] ?>">
+        <label>Titre
+            <input type="text" name="titre" maxlength="150" required placeholder="Ex. : buse bouchée">
+        </label>
+        <label>Description
+            <textarea name="description" maxlength="5000" required placeholder="Ce que vous avez constaté, quand, et ce que vous avez déjà essayé."></textarea>
+        </label>
+        <fieldset>
+            <legend>Nature du problème</legend>
+            <label><input type="radio" name="nature" value="TECHNIQUE" checked> Panne technique</label>
+            <label><input type="radio" name="nature" value="AUTRE"> Autre (propreté, consommable…)</label>
+        </fieldset>
+        <button type="submit">Signaler l'incident</button>
     </form>
 <?php endif; ?>
 </body>

@@ -105,6 +105,7 @@ La commande `composer test:db` exécute la batterie de tests d'intégration sur 
 * **Cycle de vie incidents & R6** (`test_r6_incidents.php`) : machine à états `INC-MAT-01`, triggers d'historique, motif obligatoire à la réouverture, blocage R3.
 * **Confirmation technicien** (`test_confirmation_demande.php`) : contrôle des rôles, conflits de créneaux et statuts invalides.
 * **Évolution EV-MAT-01** (`test_ev_mat_01.php`) : validation des règles et statuts HTTP de l'évolution.
+* **Marquage R3** (`test_r3_marquage.php`) : une panne bloquante marque « à vérifier » les réservations à venir (DEMANDEE/CONFIRMEE) ; le marquage n'est jamais effacé automatiquement.
 
 ## Sécurité
 

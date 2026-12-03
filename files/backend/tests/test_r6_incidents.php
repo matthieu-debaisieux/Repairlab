@@ -38,6 +38,11 @@ const ID_TECHNICIEN_TEST = 2;
 
 $incidentsCrees = [];
 
+// R3 : qualifier l'incident bloquant marque « à vérifier » les réservations de la machine.
+// On relève leur état pour le restaurer à la fin et ne pas modifier le jeu d'essai.
+$reservationsAvant = $database->select('RESERVATION', ['id_reservation', 'a_verifier'], ['id_equipement' => ID_EQUIPEMENT_TEST]);
+$reservationsAvant = is_array($reservationsAvant) ? $reservationsAvant : [];
+
 echo "=== TESTS R6 & INC-MAT-01 : CYCLE DE VIE INCIDENT ===" . PHP_EOL . PHP_EOL;
 
 try {
@@ -108,6 +113,9 @@ try {
     if ($incidentsCrees !== []) {
         $database->delete('HISTORIQUE_INCIDENT', ['id_incident' => $incidentsCrees]);
         $database->delete('INCIDENT', ['id_incident' => $incidentsCrees]);
+    }
+    foreach ($reservationsAvant as $ligne) {
+        $database->update('RESERVATION', ['a_verifier' => $ligne['a_verifier']], ['id_reservation' => $ligne['id_reservation']]);
     }
     echo PHP_EOL . "Bilan R6 : $passed PASS / $failed FAIL" . PHP_EOL;
 }
