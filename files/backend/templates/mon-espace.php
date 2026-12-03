@@ -47,7 +47,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
 </nav>
 
 <h1>Mon espace</h1>
-<p>Connecté en tant que <strong><?= $e($user['nom'] ?? $user['email'] ?? 'Utilisateur') ?></strong> (<?= $e($user['role'] ?? '') ?>).</p>
+<p>Connecté en tant que <strong><?= $e($user['name'] ?? 'Utilisateur') ?></strong> (<?= $e($user['role'] ?? '') ?>).</p>
 
 <?php if (!empty($flashError)): ?>
     <p class="error" role="alert"><?= $e($flashError) ?></p>
@@ -63,7 +63,8 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
             <option value="ACTIVES" selected>Actives</option>
             <option value="TOUTES">Toutes</option>
             <option value="CONFIRMEE">CONFIRMEE</option>
-            <option value="EN_ATTENTE">EN_ATTENTE</option>
+            <option value="DEMANDEE">DEMANDEE</option>
+            <option value="PASSEE">PASSEE</option>
             <option value="ANNULEE">ANNULEE</option>
             <option value="TERMINEE">TERMINEE</option>
         </select>
@@ -94,6 +95,11 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
             $debut = (string) ($res['debut'] ?? $res['date_debut'] ?? '');
             $fin = (string) ($res['fin'] ?? $res['date_fin'] ?? '');
             $statut = strtoupper((string) ($res['statut'] ?? $res['status'] ?? ''));
+            // Aucun traitement ne passe les réservations à TERMINEE : une réservation active dont la fin
+            // est dépassée (calcul fait par MySQL) est affichée « PASSEE », sans action possible.
+            if ((int) ($res['est_passee'] ?? 0) === 1 && in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true)) {
+                $statut = 'PASSEE';
+            }
             ?>
             <tr data-statut="<?= $e($statut) ?>">
                 <td><?= $resId ?></td>
@@ -113,7 +119,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
                     <?php endif; ?>
                 </td>
                 <td>
-                    <?php if ($resId > 0 && !in_array($statut, ['ANNULEE', 'TERMINEE'], true)): ?>
+                    <?php if ($resId > 0 && in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true)): ?>
                         <form class="inline" method="post" action="/reservations/<?= $resId ?>/annuler">
                             <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
                             <button type="submit">Annuler</button>
@@ -207,7 +213,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
         run();
     }
 
-    bindFilter('res-statut', 'res-q', 'table-reservations', ['ANNULEE', 'TERMINEE']);
+    bindFilter('res-statut', 'res-q', 'table-reservations', ['ANNULEE', 'TERMINEE', 'PASSEE']);
     bindFilter('inc-statut', 'inc-q', 'table-incidents', ['CLOTURE']);
 })();
 </script>

@@ -102,6 +102,11 @@ final class ReservationService
             throw ReservationRefusee::motif('TRANSITION_INVALIDE', 422, 'Cette réservation ne peut plus être annulée (statut : ' . $reservation['statut'] . ').');
         }
 
+        // Une réservation dont la fin est dépassée a eu lieu : l'annuler fausserait l'historique.
+        if ((int) ($reservation['est_passee'] ?? 0) === 1) {
+            throw ReservationRefusee::motif('TRANSITION_INVALIDE', 422, 'Cette réservation est déjà passée : elle ne peut plus être annulée.');
+        }
+
         $this->reservationRepository->updateStatut($idReservation, 'ANNULEE');
 
         return $this->reservationRepository->find($idReservation) ?? ['id' => $idReservation];

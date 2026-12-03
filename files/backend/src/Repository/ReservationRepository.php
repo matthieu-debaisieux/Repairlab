@@ -144,6 +144,8 @@ final class ReservationRepository
                 'R.id_utilisateur',
                 'R.id_equipement',
                 'R.id_creneau',
+                // Calculé par MySQL (même horloge que la procédure de réservation, pas celle de PHP).
+                'est_passee' => Medoo::raw('<R.date_fin> <= NOW()'),
                 'E.nom (equipement_nom)',
                 'U.nom (utilisateur_nom)',
                 'C.libelle_atelier',
@@ -173,6 +175,7 @@ final class ReservationRepository
                 'R.a_verifier',
                 'R.id_equipement',
                 'R.id_creneau',
+                'est_passee' => Medoo::raw('<R.date_fin> <= NOW()'),
                 'E.nom (equipement_nom)',
                 'E.localisation (equipement_localisation)',
                 'C.libelle_atelier',

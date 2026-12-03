@@ -75,6 +75,10 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
                 <?php
                 $idResa = (int) ($resa['id_reservation'] ?? 0);
                 $statut = (string) ($resa['statut'] ?? '');
+                // Réservation active dont la fin est dépassée (calcul MySQL) : affichée PASSEE, plus annulable.
+                if ((int) ($resa['est_passee'] ?? 0) === 1 && in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true)) {
+                    $statut = 'PASSEE';
+                }
                 $peutAnnuler = in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true);
                 ?>
                 <tr>

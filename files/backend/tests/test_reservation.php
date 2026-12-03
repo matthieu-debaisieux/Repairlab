@@ -111,9 +111,33 @@ try {
     // 8. Équipement inconnu
     $e = refus(fn () => $service->creer(9999, ID_ADHERENT, 'ADHERENT', "$jour 15:00:00", "$jour 16:00:00"));
     check('Équipement inconnu -> EQUIPEMENT_INCONNU 404', $e !== null && $e->reason === 'EQUIPEMENT_INCONNU' && $e->httpStatus === 404);
+
+    // 9. Réservation déjà passée (encore CONFIRMEE, rien ne la passe à TERMINEE) : annulation refusée.
+    //    Insertion directe : la procédure refuserait une date passée.
+    $database->insert('RESERVATION', [
+        'date_debut' => "$hier 10:00:00",
+        'date_fin' => "$hier 11:00:00",
+        'statut' => 'CONFIRMEE',
+        'a_verifier' => 0,
+        'id_utilisateur' => ID_ADHERENT,
+        'id_equipement' => ID_PRUSA,
+    ]);
+    $passee = (int) $database->id();
+    $reservationsCreees[] = $passee;
+    $e = refus(fn () => $service->annuler($passee, ID_ADHERENT, 'ADHERENT'));
+    check('Annulation d\'une réservation passée -> TRANSITION_INVALIDE 422', $e !== null && $e->reason === 'TRANSITION_INVALIDE' && $e->httpStatus === 422);
+    $statutApres = $database->get('RESERVATION', 'statut', ['id_reservation' => $passee]);
+    check('Réservation passée : statut inchangé', $statutApres === 'CONFIRMEE', "statut=$statutApres");
+
+    // 10. Une réservation à venir reste annulable.
+    $r10 = $service->creer(ID_PRUSA, ID_ADHERENT, 'ADHERENT', "$jour 18:00:00", "$jour 19:00:00");
+    $reservationsCreees[] = (int) $r10['id'];
+    $annulee = $service->annuler((int) $r10['id'], ID_ADHERENT, 'ADHERENT');
+    check('Annulation d\'une réservation à venir -> ANNULEE', ($annulee['status'] ?? $annulee['statut'] ?? null) === 'ANNULEE');
 } finally {
     if ($reservationsCreees !== []) {
         $database->delete('RESERVATION', ['id_reservation' => $reservationsCreees]);
+    }
     if ($creneauTest !== null) {
         $database->delete('CRENEAU_PRIORITAIRE', ['id_creneau' => $creneauTest]);
     }
@@ -121,4 +145,3 @@ try {
 }
 
 exit($failed === 0 ? 0 : 1);
-}
