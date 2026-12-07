@@ -4,3 +4,6 @@
 /.vscode/
 .DS_Store
 /storage/logs/*.log
+
+# Sauvegardes de la base (contiennent des données)
+/database/backups/

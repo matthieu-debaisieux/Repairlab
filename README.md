@@ -47,7 +47,21 @@ Prérequis : PHP 8.2+ avec les extensions `pdo_mysql` et `mbstring`, Composer et
 
 Les commandes suivantes se lancent depuis `files/backend/`. Copiez d'abord `.env.example` en `.env` et renseignez l'accès à la base.
 
-1. **Reconstruire la base de données neuve** en exécutant les 5 scripts SQL dans l'ordre strict :
+1. **Installer les dépendances PHP** :
+
+```bash
+composer install
+```
+
+2. **Reconstruire la base de données neuve** : une seule commande crée la base indiquée dans `.env` (si elle n'existe pas), rejoue les 5 scripts SQL dans l'ordre, puis vérifie le résultat (11 tables, 2 vues, la procédure, les 2 triggers et le jeu d'essai) :
+
+```bash
+composer db:rebuild
+```
+
+Si la base contient déjà des tables, la commande refuse d'effacer son contenu sans confirmation : faites d'abord une sauvegarde, puis relancez avec `composer db:rebuild -- --yes`. L'option `--database=NOM` vise une autre base, par exemple une base de test. La commande fonctionne en PHP seul, sans le client `mysql`.
+
+Sans Composer, on peut aussi importer les scripts à la main, dans l'ordre strict :
 
 ```bash
 mysql -u <utilisateur> -p <nom_base> < database/01_schema.sql
@@ -55,14 +69,6 @@ mysql -u <utilisateur> -p <nom_base> < database/02_seed.sql
 mysql -u <utilisateur> -p <nom_base> < database/03_procedures.sql
 mysql -u <utilisateur> -p <nom_base> < database/04_triggers.sql
 mysql -u <utilisateur> -p <nom_base> < database/05_views.sql
-```
-
-*(Note : les scripts sont rejouables sur une base existante ; `01_schema.sql` réinitialise les tables et `05_views.sql` utilise `CREATE OR REPLACE VIEW`.)*
-
-2. **Installer les dépendances PHP** :
-
-```bash
-composer install
 ```
 
 3. **Vérifier l'installation et lancer la suite de tests** :
@@ -76,6 +82,18 @@ composer test:db
 ```bash
 composer serve
 ```
+
+## Sauvegarde et restauration de la base
+
+```bash
+composer db:backup
+composer db:restore -- database/backups/bts_web_AAAAMMJJ_HHMMSS.sql --yes
+```
+
+* `db:backup` enregistre toute la base avec `mysqldump` : tables, données, procédure, triggers et vues. Le fichier va dans `database/backups/`, qui est exclu de Git car il contient des données.
+* `db:restore` recharge un fichier de sauvegarde avec le client `mysql`, puis fait les mêmes vérifications que `db:rebuild`. Il crée la base si besoin et exige `--yes` si elle contient déjà des tables.
+* Les outils `mysqldump` et `mysql` sont cherchés dans la variable `MYSQL_BIN`, puis dans le `PATH`, puis dans les dossiers de MAMP (`C:\MAMP\bin\mysql\bin`). Le mot de passe leur est transmis par la variable `MYSQL_PWD`, jamais sur la ligne de commande.
+* Une sauvegarde contient `DEFINER=root@localhost` pour les vues et les triggers. Pour la restaurer sur un autre serveur, il faut ce même compte, ou reconstruire avec `db:rebuild`.
 
 ## Comptes de démonstration
 

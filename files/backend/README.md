@@ -26,7 +26,12 @@ Ce fichier explique comment l'installer, la lancer, la tester, et comment le cod
 
    Il faut ensuite renseigner `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` et `DB_PASSWORD`. Avec MAMP sous Windows, c'est en général `127.0.0.1`, `3306`, `bts_web`, `root`, avec un mot de passe vide ou `root`. `APP_DEBUG=true` n'est à utiliser qu'en local, car les pages d'erreur affichent alors des détails techniques.
 
-3. Créer la base `bts_web` (`utf8mb4`), puis importer les scripts **dans cet ordre** :
+3. Créer la base et importer les scripts avec une seule commande, qui les rejoue **dans cet ordre** puis vérifie le résultat (voir aussi « Base de données : reconstruire, sauvegarder, restaurer » plus bas) :
+
+   ```powershell
+   composer db:rebuild
+   ```
+
 
    | Script | Contenu |
    | --- | --- |
@@ -36,7 +41,7 @@ Ce fichier explique comment l'installer, la lancer, la tester, et comment le cod
    | `database/04_triggers.sql` | Triggers qui écrivent l'historique des incidents dans `HISTORIQUE_INCIDENT` (R6) |
    | `database/05_views.sql` | Vues `v_equipements_catalogue` et `v_incidents_suivi` |
 
-   Avant une démonstration, rejouer les cinq scripts permet de repartir d'un jeu d'essai propre : les dates du jeu d'essai sont calculées à partir du jour de l'import.
+   Avant une démonstration, `composer db:rebuild -- --yes` permet de repartir d'un jeu d'essai propre : les dates du jeu d'essai sont calculées à partir du jour de l'import.
 
 4. Lancer le serveur :
 
@@ -47,6 +52,31 @@ Ce fichier explique comment l'installer, la lancer, la tester, et comment le cod
    L'application est alors sur http://127.0.0.1:8080/. La page http://127.0.0.1:8080/api/health permet de vérifier que le serveur répond.
 
 Les comptes de démonstration (un administrateur, un technicien, quatre adhérents) sont listés dans le README principal. Leur mot de passe est indiqué en commentaire en tête de `database/02_seed.sql`.
+
+## Base de données : reconstruire, sauvegarder, restaurer
+
+Le script `bin/db.php` est lancé par trois commandes composer :
+
+| Commande | Effet |
+| --- | --- |
+| `composer db:rebuild` | Crée la base du `.env` si besoin, rejoue `database/01` à `05`, puis vérifie 11 tables, 2 vues, la procédure, les 2 triggers et le jeu d'essai. Fonctionne en PHP seul : il découpe lui-même les scripts, y compris les blocs `DELIMITER //`. |
+| `composer db:backup` | Sauvegarde complète avec `mysqldump --routines --triggers` dans `database/backups/` (exclu de Git). |
+| `composer db:restore -- FICHIER` | Recharge une sauvegarde avec le client `mysql`, puis fait la même vérification. |
+
+Options :
+- `--database=NOM` vise une autre base que celle du `.env`, par exemple `--database=bts_web_test` ;
+- `--yes` confirme l'écrasement d'une base qui contient déjà des tables ; sans lui, la commande refuse.
+
+Avec composer, les options se placent après `--`, par exemple `composer db:rebuild -- --database=bts_web_test`.
+
+Les outils `mysqldump` et `mysql` sont cherchés dans `MYSQL_BIN`, puis dans le `PATH`, puis dans les dossiers de MAMP.
+
+Pour lancer les tests sur une base neuve sans toucher à la base de travail :
+
+```powershell
+composer db:rebuild -- --database=bts_web_test
+$env:DB_NAME = 'bts_web_test'; composer test:db; Remove-Item Env:DB_NAME
+```
 
 ## Organisation du code
 

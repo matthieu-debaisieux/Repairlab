@@ -19,6 +19,14 @@
   "scripts": {
     "serve": "php -S 127.0.0.1:8080 -t public public/router.php",
     "test": "php tests/http-input.php",
-    "test:db": "php tests/test_catalogue_filtres.php && php tests/test_reservation.php && php tests/test_recette_mardi.php && php tests/test_r6_incidents.php && php tests/test_confirmation_demande.php && php tests/test_ev_mat_01.php && php tests/test_r3_marquage.php && php tests/test_r3_traitement.php && php tests/test_interventions.php"
+    "test:db": "php tests/test_catalogue_filtres.php && php tests/test_reservation.php && php tests/test_recette_mardi.php && php tests/test_r6_incidents.php && php tests/test_confirmation_demande.php && php tests/test_ev_mat_01.php && php tests/test_r3_marquage.php && php tests/test_r3_traitement.php && php tests/test_interventions.php",
+    "db:rebuild": "php bin/db.php rebuild",
+    "db:backup": "php bin/db.php backup",
+    "db:restore": "php bin/db.php restore"
+  },
+  "scripts-descriptions": {
+    "db:rebuild": "Recrée la base à partir de database/01 à 05 et la vérifie (--database=NOM, --yes pour écraser)",
+    "db:backup": "Sauvegarde la base avec mysqldump dans database/backups/",
+    "db:restore": "Restaure une sauvegarde : composer db:restore -- FICHIER --yes"
   }
 }
