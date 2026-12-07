@@ -1,7 +1,7 @@
 # Cahier des charges — RepairLab (La Fabrique Commune)
 
 Projet BTS SIO SLAM, semaine intensive du 23 au 27 novembre 2026.
-Dernière mise à jour : 3 décembre 2026.
+Dernière mise à jour : 7 décembre 2026. Rendu : 11 décembre 2026.
 
 Règles retenues : **contractuelles** R1, R3, R6 ; **extensions** R8, R9, R10.
 
@@ -161,20 +161,22 @@ Aucune table de qualification, de stock de pièces ou de pointage n'est créée 
 
 ## 8. SQL avancé (transversal)
 
-Les objets suivants sont des propositions à valider. Ils sont versionnés dans Git et rejouables sur une base vide.
+Les objets suivants sont réalisés, versionnés dans Git (`files/backend/database/`) et rejouables sur une base vide.
 
-| Objet | Rôle prévu |
-|---|---|
-| Trigger | Historiser chaque changement d'état d'un incident dans `HISTORIQUE_INCIDENT` (R6). |
-| Procédure stockée | À définir, appelée depuis un repository PHP. Piste : créer une réservation en vérifiant le chevauchement. |
-| Vue 1 | Disponibilité d'un équipement (R9, tableau de bord). |
-| Vue 2 | Incidents ouverts par équipement (R3, R8, tableau de bord). |
+| Objet | Rôle | Utilisé par |
+|---|---|---|
+| Triggers `trg_incident_apres_insertion` et `trg_incident_apres_modification` (`04_triggers.sql`) | Historiser chaque changement d'état d'un incident dans `HISTORIQUE_INCIDENT` (R6). | Page incident (historique), `IncidentRepository` |
+| Procédure `sp_creer_reservation` (`03_procedures.sql`) | Créer une réservation après contrôle des dates, de la panne bloquante (R3) et du chevauchement. | `ReservationRepository` |
+| Vue `v_equipements_catalogue` (`05_views.sql`) | Équipements avec catégorie, nombre d'incidents actifs et indicateur de panne bloquante (R3). | Catalogue, fiche équipement, API `/api/equipment` |
+| Vue `v_incidents_suivi` (`05_views.sql`) | Incidents avec équipement, auteur et compteurs d'interventions (dont en cours). | `IncidentRepository` |
+
+Une vue de disponibilité (R9) reste à faire avec l'extension R9.
 
 ## 9. Contraintes techniques
 
 - PHP 8.2+, Slim 4, MySQL 8 (compatible 5.7.24+), PDO/Medoo, architecture Contrôleur → Service → Repository.
 - Les règles s'appliquent de la même façon via le formulaire et via l'API.
-- Front : React, Tailwind CSS et DaisyUI, à faire valider par l'enseignant. Aucune décision métier n'est prise côté navigateur.
+- Front : pages HTML rendues côté serveur par des gabarits PHP (`files/frontend/templates`) avec une feuille de style unique sans framework (`files/frontend/assets/css/app.css`). L'enseignant n'impose pas de technologie de front : ce choix simple est validé. Aucune décision métier n'est prise côté navigateur.
 - Mots de passe hachés, CSRF sur les formulaires authentifiés, requêtes paramétrées, aucun secret dans Git.
 - API : statuts HTTP cohérents, jamais 200 systématique.
 
@@ -229,6 +231,7 @@ Huit écrans : vitrine d'accueil, connexion, catalogue public, fiche équipement
 | `EN_COURS` bloque les réservations | Une machine en réparation ne doit pas être réservée | R3 |
 | Un incident ne passe `RESOLU` qu'une fois ses interventions terminées (`422 INTERVENTIONS_EN_COURS`) | Un incident « résolu » avec un technicien encore au travail serait incohérent | R6 |
 | Terminer une intervention exige le diagnostic ; le dossier complet n'est exigé qu'à la remise en service | Une intervention peut finir sans réparation (pièce à commander) | R10 |
+| Front en gabarits PHP rendus côté serveur, sans React | L'enseignant n'impose pas de technologie de front ; plus simple, et les règles restent côté serveur | Contraintes techniques |
 | « À vérifier » conservé en historique | On ne perd jamais la trace d'une réservation touchée | R3 |
 | Date de signalement comme référence des 30 jours | Un incident ouvert n'a pas de date de fin | R8 |
 | Un seul rôle par utilisateur | Simplifie les droits | Socle |
