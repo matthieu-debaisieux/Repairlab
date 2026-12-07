@@ -69,8 +69,10 @@ Requête HTTP → routes/ → Middleware → Controller → Service → Reposito
 | `src/Service/` | Les règles métier : réservations (R1, R3), incidents (R6, R3), interventions, tableau de bord technicien, authentification, catalogue. |
 | `src/Repository/` | Accès SQL avec Medoo, requêtes préparées et transactions. Un repository par table principale. |
 | `src/Domain/` | Les refus métier `ReservationRefusee` et `IncidentRefuse`. Chacun associe un code stable (par exemple `PANNE_BLOQUANTE`) à un statut HTTP et à un message. |
-| `src/Http/` | Session et jeton CSRF, rendu des gabarits, lecture du JSON, réponses JSON. |
+| `src/Http/` | Session et jeton CSRF, rendu des gabarits (`ViewRenderer` fournit à chaque page l'utilisateur connecté), lecture du JSON, réponses JSON. |
 | `templates/` | Les pages : catalogue (`home.php`), fiche équipement, connexion, espace personnel, tableau de bord technicien (`espace.php`), détail d'un incident. |
+| `templates/layout/` | En-tête (`header.php` : menu selon le rôle, connexion / déconnexion) et pied de page communs, inclus par chaque page. |
+| `public/assets/app.css` | La feuille de style unique de l'application (pas de framework CSS). |
 | `tests/` | Tests en ligne de commande (voir plus bas). |
 | `docs/ARCHITECTURE.md` | Notes d'architecture héritées du starter de départ. |
 

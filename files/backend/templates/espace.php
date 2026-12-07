@@ -6,39 +6,25 @@
 $dashboard = $dashboard ?? null;
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
+$badgeReservation = static fn (string $s): string => match ($s) {
+    'CONFIRMEE' => 'badge-ok',
+    'DEMANDEE' => 'badge-info',
+    default => 'badge-neutre',
+};
+$badgeIncident = static fn (string $s): string => match ($s) {
+    'OUVERT' => 'badge-hs',
+    'EN_COURS' => 'badge-attention',
+    'RESOLU' => 'badge-ok',
+    default => 'badge-neutre',
+};
+$pageTitle = (string) $title;
+$activeNav = isset($dashboard) && $dashboard !== null ? 'technicien' : 'espace';
+require __DIR__ . '/layout/header.php';
 ?>
-<!doctype html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= $e($title) ?></title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-        form.inline { display: inline; }
-        table { border-collapse: collapse; width: 100%; margin-bottom: 1.5rem; }
-        th, td { border-bottom: 1px solid #ccc; padding: .4rem .5rem; text-align: left; }
-        .kpis { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
-        .kpi { border: 1px solid #ccc; border-radius: .5rem; padding: .75rem 1rem; }
-        .kpi strong { display: block; font-size: 1.6rem; }
-    </style>
-</head>
-<body>
-<h1><?= $e($title) ?></h1>
 
-<p>
-    Connecté en tant que <strong><?= $e($user['name']) ?></strong> (<?= $e($user['role']) ?>).
-</p>
-
-<form class="inline" method="post" action="/logout">
-    <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-    <button type="submit">Se déconnecter</button>
-</form>
-
-<p>
-    <a href="/">Catalogue</a>
-    <?php if ($isStaff): ?> · <a href="/technicien">Tableau de bord technicien</a><?php endif; ?>
-</p>
+<div class="page-head">
+    <h1><?= $e($title) ?></h1>
+</div>
 
 <?php if (!empty($flashError)): ?>
     <p class="error" role="alert"><?= $e($flashError) ?></p>
@@ -59,8 +45,9 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
     <?php $myReservations = $myReservations ?? []; ?>
     <h2>Mes réservations</h2>
     <?php if ($myReservations === []): ?>
-        <p>Vous n'avez aucune réservation enregistrée.</p>
+        <p class="vide">Vous n'avez aucune réservation enregistrée.</p>
     <?php else: ?>
+        <div class="table-wrap">
         <table>
             <thead>
                 <tr>
@@ -86,27 +73,29 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
                     <td><?= $e($resa['equipement_nom'] ?? '') ?></td>
                     <td><?= $e($resa['date_debut'] ?? '') ?></td>
                     <td><?= $e($resa['date_fin'] ?? '') ?></td>
-                    <td><?= $e($statut) ?></td>
+                    <td><span class="badge <?= $badgeReservation($statut) ?>"><?= $e($statut) ?></span></td>
                     <td>
                         <?php if ($peutAnnuler): ?>
                             <form class="inline" method="post" action="/reservations/<?= $idResa ?>/annuler">
                                 <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-                                <button type="submit">Annuler</button>
+                                <button type="submit" class="btn btn-small btn-danger">Annuler</button>
                             </form>
                         <?php else: ?>
-                            —
+                            <span class="muted">—</span>
                         <?php endif; ?>
                     </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
 
     <h2>Demandes en attente de validation</h2>
     <?php if ($dashboard['pending_reservations'] === []): ?>
-        <p>Aucune demande en attente.</p>
+        <p class="vide">Aucune demande en attente.</p>
     <?php else: ?>
+        <div class="table-wrap">
         <table>
             <thead><tr>
                 <th>Machine</th>
@@ -127,7 +116,7 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
                         <td>
                             <form class="inline" method="post" action="/technicien/reservations/<?= $idResa ?>/confirmer">
                                 <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-                                <button type="submit">Confirmer</button>
+                                <button type="submit" class="btn btn-small">Confirmer</button>
                             </form>
                         </td>
                     <?php endif; ?>
@@ -135,14 +124,16 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
 
     <h2 id="a-verifier">Réservations à vérifier (panne bloquante, R3)</h2>
     <?php $toCheck = $dashboard['to_check_reservations'] ?? []; ?>
     <?php if ($toCheck === []): ?>
-        <p>Aucune réservation à vérifier.</p>
+        <p class="vide">Aucune réservation à vérifier.</p>
     <?php else: ?>
-        <p>Ces réservations ont été posées sur une machine déclarée en panne bloquante. Maintenez-les une fois la machine réparée, ou annulez-les.</p>
+        <p class="hint">Ces réservations ont été posées sur une machine déclarée en panne bloquante. Maintenez-les une fois la machine réparée, ou annulez-les.</p>
+        <div class="table-wrap">
         <table>
             <thead><tr>
                 <th>Machine</th>
@@ -164,21 +155,21 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
                     <td><?= $e($r['utilisateur_nom'] ?? '') ?></td>
                     <td><?= $e($r['date_debut'] ?? '') ?></td>
                     <td><?= $e($r['date_fin'] ?? '') ?></td>
-                    <td><?= $e($r['statut'] ?? '') ?></td>
-                    <td><?= $panneActive ? '<strong>Toujours en panne</strong>' : 'Plus de panne bloquante' ?></td>
+                    <td><span class="badge <?= $badgeReservation((string) ($r['statut'] ?? '')) ?>"><?= $e($r['statut'] ?? '') ?></span></td>
+                    <td><?= $panneActive ? '<span class="badge badge-hs">Toujours en panne</span>' : '<span class="badge badge-ok">Plus de panne bloquante</span>' ?></td>
                     <?php if ($isStaff): ?>
                         <td>
                             <?php if (!$panneActive): ?>
                                 <form class="inline" method="post" action="/technicien/reservations/<?= $idResa ?>/verification">
                                     <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
                                     <input type="hidden" name="decision" value="MAINTENIR">
-                                    <button type="submit">Maintenir</button>
+                                    <button type="submit" class="btn btn-small">Maintenir</button>
                                 </form>
                             <?php endif; ?>
                             <form class="inline" method="post" action="/technicien/reservations/<?= $idResa ?>/verification">
                                 <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
                                 <input type="hidden" name="decision" value="ANNULER">
-                                <button type="submit">Annuler</button>
+                                <button type="submit" class="btn btn-small btn-danger">Annuler</button>
                             </form>
                         </td>
                     <?php endif; ?>
@@ -186,12 +177,14 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
 
     <h2>Incidents actifs</h2>
     <?php if ($dashboard['open_incidents'] === []): ?>
-        <p>Aucun incident actif.</p>
+        <p class="vide">Aucun incident actif.</p>
     <?php else: ?>
+        <div class="table-wrap">
         <table>
             <thead><tr><th>N°</th><th>Titre</th><th>Machine</th><th>État</th><th>Bloquant</th><th>Lien</th></tr></thead>
             <tbody>
@@ -200,27 +193,28 @@ $isStaff = in_array($user['role'], ['TECHNICIEN', 'ADMIN'], true);
                     <td><?= (int) $i['id_incident'] ?></td>
                     <td><?= $e($i['titre']) ?></td>
                     <td><?= $e($i['equipement_nom']) ?></td>
-                    <td><?= $e($i['statut']) ?></td>
-                    <td><?= (int) $i['est_bloquant'] === 1 ? 'Oui' : 'Non' ?></td>
+                    <td><span class="badge <?= $badgeIncident((string) $i['statut']) ?>"><?= $e($i['statut']) ?></span></td>
+                    <td><?= (int) $i['est_bloquant'] === 1 ? '<span class="badge-panne">Oui</span>' : 'Non' ?></td>
                     <td>
-                        <a href="/incidents/<?= (int) $i['id_incident'] ?>">Voir l'incident</a>
+                        <a class="btn btn-small btn-secondary" href="/incidents/<?= (int) $i['id_incident'] ?>">Voir l'incident</a>
                     </td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
         </table>
+        </div>
     <?php endif; ?>
 
     <h2>Machines hors service</h2>
     <?php if ($dashboard['out_of_service_equipments'] === []): ?>
-        <p>Toutes les machines sont en service.</p>
+        <p class="vide">Toutes les machines sont en service.</p>
     <?php else: ?>
-        <ul>
+        <ul class="card">
             <?php foreach ($dashboard['out_of_service_equipments'] as $m): ?>
-                <li><?= $e($m['nom']) ?> (<?= $e($m['localisation']) ?>)</li>
+                <li><span class="badge badge-hs">Hors service</span> <strong><?= $e($m['nom']) ?></strong> <span class="muted">(<?= $e($m['localisation']) ?>)</span></li>
             <?php endforeach; ?>
         </ul>
     <?php endif; ?>
 <?php endif; ?>
-</body>
-</html>
+<?php require __DIR__ . '/layout/footer.php'; ?>
+

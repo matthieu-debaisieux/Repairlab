@@ -14,40 +14,26 @@ $interventions = $interventions ?? [];
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $id = (int) $incident['id'];
 $isStaff = in_array((string) ($user['role'] ?? ''), ['TECHNICIEN', 'ADMIN'], true);
+$badgeIncident = static fn (string $s): string => match ($s) {
+    'OUVERT' => 'badge-hs',
+    'EN_COURS' => 'badge-attention',
+    'RESOLU' => 'badge-ok',
+    default => 'badge-neutre',
+};
+$pageTitle = 'Incident #' . $id . ' — ' . (string) $incident['title'];
+$activeNav = '';
+require __DIR__ . '/layout/header.php';
 ?>
-<!doctype html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Incident #<?= $id ?> — <?= $e($incident['title']) ?></title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-        nav { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; }
-        form.box { display: grid; gap: .75rem; max-width: 480px; padding: 1rem; border: 1px solid #ccc; border-radius: .5rem; margin-bottom: 1rem; }
-        input, select, textarea, button { padding: .6rem .8rem; font: inherit; }
-        textarea { min-height: 4.5rem; resize: vertical; }
-        .intervention { border: 1px solid #ccc; border-radius: .5rem; padding: 1rem; margin-bottom: 1rem; }
-        .intervention h3 { margin-top: 0; }
-        .intervention dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; }
-        .intervention dt { font-weight: 600; }
-        .intervention dd { margin: 0; }
-        .vide { color: #6b7280; font-style: italic; }
-        .inline { display: inline; }
-        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
-        th, td { border-bottom: 1px solid #ddd; padding: .65rem; text-align: left; }
-        .error { padding: .75rem; border: 1px solid #b00020; color: #b00020; border-radius: .25rem; }
-        .success { padding: .75rem; border: 1px solid #1b6e2d; color: #1b6e2d; border-radius: .25rem; }
-    </style>
-</head>
-<body>
-<nav>
-    <a href="/equipements">Catalogue</a>
-    <a href="/mon-espace">Espace personnel</a>
-    <a href="/technicien">Tableau de bord technicien</a>
-</nav>
 
-<h1>Incident #<?= $id ?> — <?= $e($incident['title']) ?></h1>
+<div class="page-head">
+    <h1>Incident #<?= $id ?> — <?= $e($incident['title']) ?></h1>
+    <div class="actions">
+        <span class="badge <?= $badgeIncident((string) $incident['status']) ?>"><?= $e($incident['status']) ?></span>
+        <?php if (!empty($incident['blocking'])): ?>
+            <span class="badge-panne">Panne bloquante</span>
+        <?php endif; ?>
+    </div>
+</div>
 
 <?php if (!empty($flashError)): ?>
     <p class="error" role="alert"><?= $e($flashError) ?></p>
@@ -56,50 +42,70 @@ $isStaff = in_array((string) ($user['role'] ?? ''), ['TECHNICIEN', 'ADMIN'], tru
     <p class="success" role="status"><?= $e($flashSuccess) ?></p>
 <?php endif; ?>
 
-<ul>
-    <li>Machine : <a href="/equipements/<?= (int) $incident['equipment_id'] ?>"><?= $e($incident['equipment']) ?></a></li>
-    <li>État actuel : <strong><?= $e($incident['status']) ?></strong></li>
-    <li>Panne bloquante (R3) : <strong><?= !empty($incident['blocking']) ? 'Oui' : 'Non' ?></strong></li>
-    <li>Nature : <?= !empty($incident['technical']) ? 'Technique' : 'Autre' ?></li>
-    <li>Signalé par : <?= $e($incident['author']) ?> le <?= $e($incident['reported_at']) ?></li>
-    <?php if (!empty($incident['resolved_at'])): ?>
-        <li>Résolu / clôturé le : <?= $e($incident['resolved_at']) ?></li>
-    <?php endif; ?>
-</ul>
-
-<p><?= nl2br($e($incident['description'])) ?></p>
+<div class="card">
+    <dl class="details">
+        <dt>Machine</dt>
+        <dd><a href="/equipements/<?= (int) $incident['equipment_id'] ?>"><?= $e($incident['equipment']) ?></a></dd>
+        <dt>État actuel</dt>
+        <dd><span class="badge <?= $badgeIncident((string) $incident['status']) ?>"><?= $e($incident['status']) ?></span></dd>
+        <dt>Panne bloquante (R3)</dt>
+        <dd><?= !empty($incident['blocking']) ? '<span class="badge badge-hs">Oui</span>' : '<span class="badge badge-neutre">Non</span>' ?></dd>
+        <dt>Nature</dt>
+        <dd><?= !empty($incident['technical']) ? 'Technique' : 'Autre' ?></dd>
+        <dt>Signalé par</dt>
+        <dd><?= $e($incident['author']) ?> le <?= $e($incident['reported_at']) ?></dd>
+        <?php if (!empty($incident['resolved_at'])): ?>
+            <dt>Résolu / clôturé le</dt>
+            <dd><?= $e($incident['resolved_at']) ?></dd>
+        <?php endif; ?>
+    </dl>
+    <h3>Description</h3>
+    <p><?= nl2br($e($incident['description'])) ?></p>
+</div>
 
 <?php if ($isStaff): ?>
     <h2>Actions technicien (R6 / R3)</h2>
 
-    <?php if (!empty($actions)): ?>
-        <form class="box" method="post" action="/incidents/<?= $id ?>/transition">
-            <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-            <label>
-                Nouvel état
-                <select name="nouvelEtat" required>
-                    <?php foreach ($actions as $action): ?>
-                        <option value="<?= $e($action) ?>"><?= $e($action) ?></option>
-                    <?php endforeach; ?>
-                </select>
-            </label>
-            <label>
-                Motif (obligatoire pour une réouverture vers OUVERT)
-                <input type="text" name="motif" maxlength="255" placeholder="Ex. Panne réapparue après redémarrage">
-            </label>
-            <button type="submit">Appliquer la transition</button>
-        </form>
-    <?php endif; ?>
+    <div class="grid-2">
+        <?php if (!empty($actions)): ?>
+            <section class="card">
+                <h3>Changer l'état</h3>
+                <form class="box" method="post" action="/incidents/<?= $id ?>/transition">
+                    <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+                    <label>
+                        Nouvel état
+                        <select name="nouvelEtat" required>
+                            <?php foreach ($actions as $action): ?>
+                                <option value="<?= $e($action) ?>"><?= $e($action) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label>
+                        Motif (obligatoire pour une réouverture vers OUVERT)
+                        <input type="text" name="motif" maxlength="255" placeholder="Ex. Panne réapparue après redémarrage">
+                    </label>
+                    <div class="actions">
+                        <button type="submit" class="btn">Appliquer la transition</button>
+                    </div>
+                </form>
+            </section>
+        <?php endif; ?>
 
-    <?php if (in_array((string) $incident['status'], ['OUVERT', 'EN_COURS'], true)): ?>
-        <form class="box" method="post" action="/incidents/<?= $id ?>/bloquant">
-            <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-            <input type="hidden" name="bloquant" value="<?= !empty($incident['blocking']) ? '0' : '1' ?>">
-            <button type="submit">
-                <?= !empty($incident['blocking']) ? 'Lever le blocage machine (R3)' : 'Déclarer en panne bloquante (R3)' ?>
-            </button>
-        </form>
-    <?php endif; ?>
+        <?php if (in_array((string) $incident['status'], ['OUVERT', 'EN_COURS'], true)): ?>
+            <section class="card">
+                <h3>Blocage de la machine (R3)</h3>
+                <form class="box" method="post" action="/incidents/<?= $id ?>/bloquant">
+                    <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+                    <input type="hidden" name="bloquant" value="<?= !empty($incident['blocking']) ? '0' : '1' ?>">
+                    <div class="actions">
+                        <button type="submit" class="btn <?= !empty($incident['blocking']) ? 'btn-secondary' : 'btn-danger' ?>">
+                            <?= !empty($incident['blocking']) ? 'Lever le blocage machine (R3)' : 'Déclarer en panne bloquante (R3)' ?>
+                        </button>
+                    </div>
+                </form>
+            </section>
+        <?php endif; ?>
+    </div>
 <?php endif; ?>
 
 <h2 id="interventions">Interventions</h2>
@@ -110,7 +116,7 @@ $champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '
     : nl2br($e($v));
 ?>
 <?php if ($interventions === []): ?>
-    <p>Aucune intervention pour le moment.</p>
+    <p class="vide">Aucune intervention pour le moment.</p>
 <?php endif; ?>
 
 <?php foreach ($interventions as $n => $iv): ?>
@@ -121,7 +127,7 @@ $champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '
     $base = '/incidents/' . $id . '/interventions/' . $idIv;
     ?>
     <section class="intervention">
-        <h3>Intervention n°<?= $n + 1 ?> — <?= $enCours ? 'en cours' : 'terminée' ?></h3>
+        <h3>Intervention n°<?= $n + 1 ?> <span class="badge <?= $enCours ? 'badge-attention' : 'badge-ok' ?>"><?= $enCours ? 'en cours' : 'terminée' ?></span></h3>
         <dl>
             <dt>Début</dt><dd><?= $e($iv['started_at']) ?></dd>
             <dt>Fin</dt><dd><?= $iv['ended_at'] !== null ? $e($iv['ended_at']) : '<span class="vide">—</span>' ?></dd>
@@ -145,8 +151,10 @@ $champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '
                 <label>Résultat de test
                     <textarea name="resultatTest" maxlength="5000"><?= $e($iv['test_result'] ?? '') ?></textarea>
                 </label>
-                <button type="submit">Enregistrer le dossier</button>
-                <button type="submit" formaction="<?= $e($base) ?>/terminer">Enregistrer et terminer l'intervention</button>
+                <div class="actions">
+                    <button type="submit" class="btn btn-secondary">Enregistrer le dossier</button>
+                    <button type="submit" class="btn" formaction="<?= $e($base) ?>/terminer">Enregistrer et terminer l'intervention</button>
+                </div>
                 <small>Le diagnostic est obligatoire pour terminer l'intervention.</small>
             </form>
         <?php endif; ?>
@@ -159,7 +167,9 @@ $champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '
         <label>Premier diagnostic (facultatif)
             <textarea name="diagnostic" maxlength="5000" placeholder="Ce que vous constatez en prenant en charge la machine."></textarea>
         </label>
-        <button type="submit">Ouvrir une intervention</button>
+        <div class="actions">
+            <button type="submit" class="btn">Ouvrir une intervention</button>
+        </div>
     </form>
 <?php elseif ($isStaff): ?>
     <p class="vide">L'incident n'est plus actif : aucune nouvelle intervention possible.</p>
@@ -167,8 +177,9 @@ $champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '
 
 <h2>Historique des états (R6)</h2>
 <?php if (empty($history)): ?>
-    <p>Aucun changement enregistré.</p>
+    <p class="vide">Aucun changement enregistré.</p>
 <?php else: ?>
+    <div class="table-wrap">
     <table>
         <thead>
             <tr>
@@ -184,13 +195,13 @@ $champ = static fn (mixed $v): string => ($v === null || trim((string) $v) === '
             <tr>
                 <td><?= $e($entry['at']) ?></td>
                 <td><?= $e($entry['from'] ?? '—') ?></td>
-                <td><?= $e($entry['to']) ?></td>
+                <td><span class="badge <?= $badgeIncident((string) $entry['to']) ?>"><?= $e($entry['to']) ?></span></td>
                 <td><?= $e($entry['author']) ?></td>
                 <td><?= $e($entry['reason'] ?? '') ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
-</body>
-</html>
+<?php require __DIR__ . '/layout/footer.php'; ?>

@@ -36,7 +36,7 @@ $app = AppFactory::create();
 
 $database = DatabaseFactory::create($settings['database']);
 $session = new Session();
-$renderer = new ViewRenderer($root . '/templates');
+$renderer = new ViewRenderer($root . '/templates', $session);
 
 $reservationService = new ReservationService(
     new ReservationRepository($database),

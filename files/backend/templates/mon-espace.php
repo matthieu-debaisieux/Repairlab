@@ -11,44 +11,25 @@ $flashSuccess = $flashSuccess ?? null;
 $reservations = $reservations ?? [];
 $incidents = $incidents ?? [];
 $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+$badgeReservation = static fn (string $s): string => match ($s) {
+    'CONFIRMEE' => 'badge-ok',
+    'DEMANDEE' => 'badge-info',
+    default => 'badge-neutre',
+};
+$badgeIncident = static fn (string $s): string => match ($s) {
+    'OUVERT' => 'badge-hs',
+    'EN_COURS' => 'badge-attention',
+    'RESOLU' => 'badge-ok',
+    default => 'badge-neutre',
+};
+$pageTitle = 'Mon espace';
+$activeNav = 'espace';
+require __DIR__ . '/layout/header.php';
 ?>
-<!doctype html>
-<html lang="fr">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Mon espace — RepairLab</title>
-    <style>
-        body { font-family: system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
-        nav { display: flex; gap: 1rem; margin-bottom: 2rem; flex-wrap: wrap; align-items: center; }
-        form.inline { display: inline; }
-        .section-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-top: 1.5rem; }
-        .mini-filter { display: flex; gap: .4rem; align-items: center; font-size: .9rem; }
-        .mini-filter select, .mini-filter input { padding: .3rem .5rem; font: inherit; }
-        table { width: 100%; border-collapse: collapse; margin-top: .6rem; margin-bottom: 1.5rem; }
-        th, td { border-bottom: 1px solid #ddd; padding: .6rem; text-align: left; }
-        button { padding: .4rem .7rem; font: inherit; cursor: pointer; }
-        .error { padding: .75rem; border: 1px solid #b00020; color: #b00020; border-radius: .25rem; }
-        .success { padding: .75rem; border: 1px solid #1b6e2d; color: #1b6e2d; border-radius: .25rem; }
-        .a-verifier { color: #92400e; font-weight: 600; }
-    </style>
-</head>
-<body>
-<nav>
-    <a href="/equipements">Catalogue</a>
-    <a href="/mon-espace">Espace personnel</a>
-    <?php if (in_array((string) ($user['role'] ?? ''), ['TECHNICIEN', 'ADMIN'], true)): ?>
-        <a href="/technicien">Tableau de bord technicien</a>
-    <?php endif; ?>
-    <form class="inline" method="post" action="/logout">
-        <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-        <button type="submit">Se déconnecter</button>
-    </form>
-</nav>
 
-<h1>Mon espace</h1>
-<p>Connecté en tant que <strong><?= $e($user['name'] ?? 'Utilisateur') ?></strong> (<?= $e($user['role'] ?? '') ?>).</p>
-
+<div class="page-head">
+    <h1>Mon espace</h1>
+</div>
 <?php if (!empty($flashError)): ?>
     <p class="error" role="alert"><?= $e($flashError) ?></p>
 <?php endif; ?>
@@ -73,8 +54,9 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
 </div>
 
 <?php if (empty($reservations)): ?>
-    <p>Aucune réservation enregistrée pour le moment. <a href="/equipements">Parcourir les équipements</a>.</p>
+    <p class="vide">Aucune réservation enregistrée pour le moment. <a href="/equipements">Parcourir les équipements</a>.</p>
 <?php else: ?>
+    <div class="table-wrap">
     <table id="table-reservations">
         <thead>
             <tr>
@@ -113,16 +95,16 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
                 <td><?= $e($debut) ?></td>
                 <td><?= $e($fin) ?></td>
                 <td>
-                    <strong><?= $e($statut) ?></strong>
+                    <span class="badge <?= $badgeReservation($statut) ?>"><?= $e($statut) ?></span>
                     <?php if ((int) ($res['a_verifier'] ?? $res['to_check'] ?? 0) === 1 && in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true)): ?>
-                        <br><span class="a-verifier" title="Une panne bloquante a été déclarée sur cette machine : un technicien doit vérifier cette réservation.">À vérifier (panne)</span>
+                        <br><span class="badge a-verifier" title="Une panne bloquante a été déclarée sur cette machine : un technicien doit vérifier cette réservation.">À vérifier (panne)</span>
                     <?php endif; ?>
                 </td>
                 <td>
                     <?php if ($resId > 0 && in_array($statut, ['DEMANDEE', 'CONFIRMEE'], true)): ?>
                         <form class="inline" method="post" action="/reservations/<?= $resId ?>/annuler">
                             <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-                            <button type="submit">Annuler</button>
+                            <button type="submit" class="btn btn-small btn-danger">Annuler</button>
                         </form>
                     <?php endif; ?>
                 </td>
@@ -130,6 +112,7 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
 
 <div class="section-head">
@@ -148,8 +131,9 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
 </div>
 
 <?php if (empty($incidents)): ?>
-    <p>Vous n'avez signalé aucun incident. Pour signaler un problème, ouvrez la fiche de la machine depuis le <a href="/equipements">catalogue</a>.</p>
+    <p class="vide">Vous n'avez signalé aucun incident. Pour signaler un problème, ouvrez la fiche de la machine depuis le <a href="/equipements">catalogue</a>.</p>
 <?php else: ?>
+    <div class="table-wrap">
     <table id="table-incidents">
         <thead>
             <tr>
@@ -172,16 +156,17 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
                 <td><?= $incId ?></td>
                 <td><?= $e($incTitle) ?></td>
                 <td><?= $e($incEquip) ?></td>
-                <td><strong><?= $e($incStatus) ?></strong></td>
+                <td><span class="badge <?= $badgeIncident($incStatus) ?>"><?= $e($incStatus) ?></span></td>
                 <td>
                     <?php if ($incId > 0): ?>
-                        <a href="/incidents/<?= $incId ?>">Voir l'incident</a>
+                        <a class="btn btn-small btn-secondary" href="/incidents/<?= $incId ?>">Voir l'incident</a>
                     <?php endif; ?>
                 </td>
             </tr>
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 <?php endif; ?>
 
 <script>
@@ -217,5 +202,4 @@ $e = static fn (mixed $v): string => htmlspecialchars((string) $v, ENT_QUOTES | 
     bindFilter('inc-statut', 'inc-q', 'table-incidents', ['CLOTURE']);
 })();
 </script>
-</body>
-</html>
+<?php require __DIR__ . '/layout/footer.php'; ?>

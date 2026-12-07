@@ -7,9 +7,15 @@ namespace App\Http;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
+/**
+ * Rend un gabarit PHP de templates/.
+ * Si une Session est fournie, chaque gabarit reçoit aussi $currentUser (utilisateur connecté ou null)
+ * et $layoutCsrf (jeton CSRF), utilisés par l'en-tête commun (templates/layout/header.php)
+ * pour afficher le menu selon le rôle et le bouton de déconnexion.
+ */
 final class ViewRenderer
 {
-    public function __construct(private string $basePath)
+    public function __construct(private string $basePath, private ?Session $session = null)
     {
     }
 
@@ -24,6 +30,14 @@ final class ViewRenderer
         if (!is_file($file)) {
             throw new RuntimeException('Vue introuvable : ' . $template);
         }
+
+        if ($this->session !== null) {
+            $data += [
+                'currentUser' => $this->session->user(),
+                'layoutCsrf' => $this->session->csrfToken(),
+            ];
+        }
+        $data += ['currentUser' => null, 'layoutCsrf' => ''];
 
         extract($data, EXTR_SKIP);
 
