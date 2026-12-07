@@ -29,7 +29,7 @@ $roleLabels = ['ADHERENT' => 'Adhérent', 'TECHNICIEN' => 'Technicien', 'ADMIN' 
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $h($pageTitle) ?> — RepairLab</title>
-    <link rel="stylesheet" href="/assets/app.css">
+    <link rel="stylesheet" href="/assets/css/app.css">
 </head>
 <body>
 <header class="topbar">

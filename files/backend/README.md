@@ -1,6 +1,6 @@
 # RepairLab — application (backend Slim 4 + Medoo)
 
-Ce dossier contient toute l'application RepairLab : pages HTML rendues par le serveur, API JSON et scripts SQL.
+Ce dossier contient **le back** de RepairLab : routes, contrôleurs, règles métier, accès SQL, API JSON, scripts de base de données et tests. **Le front** (les pages HTML et la feuille de style) est à côté, dans [`files/frontend`](../frontend/README.md) : le back y prend les gabarits pour rendre les pages.
 
 Ce fichier explique comment l'installer, la lancer, la tester, et comment le code est organisé. Les règles métier (R1, R3, R6…), la liste des pages et des routes et l'avancement du projet sont dans le [README principal](../../README.md). Le détail de l'API est dans le [contrat API](../../documentation/technique/contrat-api.md).
 
@@ -55,13 +55,13 @@ Chaque requête suit le même chemin :
 ```text
 Requête HTTP → routes/ → Middleware → Controller → Service → Repository → Medoo / PDO → MySQL
                                           │
-                                          ├── page HTML (templates/)
+                                          ├── page HTML (gabarit de files/frontend/templates/)
                                           └── JSON (adresses /api/...)
 ```
 
 | Dossier | Rôle |
 | --- | --- |
-| `public/` | Point d'entrée `index.php`, qui charge la configuration et crée les objets. `router.php` sert les fichiers statiques avec le serveur PHP intégré. |
+| `public/` | Point d'entrée `index.php`, qui charge la configuration et crée les objets. `router.php`, pour le serveur PHP intégré, sert `/assets/...` depuis `files/frontend/assets` et envoie le reste à l'application. |
 | `config/settings.php` | Lit les variables du `.env` ou de l'environnement. |
 | `routes/` | `web.php` pour les pages et formulaires, `api.php` pour les adresses `/api/...`, `auth.php` pour la connexion, l'espace personnel et le tableau de bord technicien. |
 | `src/Middleware/` | `RequireRole` vérifie la connexion et le rôle (401 ou 403). `ApiWriteGuard` protège les écritures de l'API : `Content-Type: application/json` obligatoire et même origine. |
@@ -70,9 +70,6 @@ Requête HTTP → routes/ → Middleware → Controller → Service → Reposito
 | `src/Repository/` | Accès SQL avec Medoo, requêtes préparées et transactions. Un repository par table principale. |
 | `src/Domain/` | Les refus métier `ReservationRefusee` et `IncidentRefuse`. Chacun associe un code stable (par exemple `PANNE_BLOQUANTE`) à un statut HTTP et à un message. |
 | `src/Http/` | Session et jeton CSRF, rendu des gabarits (`ViewRenderer` fournit à chaque page l'utilisateur connecté), lecture du JSON, réponses JSON. |
-| `templates/` | Les pages : catalogue (`home.php`), fiche équipement, connexion, espace personnel, tableau de bord technicien (`espace.php`), détail d'un incident. |
-| `templates/layout/` | En-tête (`header.php` : menu selon le rôle, connexion / déconnexion) et pied de page communs, inclus par chaque page. |
-| `public/assets/app.css` | La feuille de style unique de l'application (pas de framework CSS). |
 | `tests/` | Tests en ligne de commande (voir plus bas). |
 | `docs/ARCHITECTURE.md` | Notes d'architecture héritées du starter de départ. |
 
@@ -109,5 +106,5 @@ Ces tests appellent directement les services. Les parties purement HTTP (CSRF, 4
 ## Limites connues
 
 - Les extensions R8 (trois pannes), R9 (disponibilité) et R10 (validation qualité) ne sont pas encore implémentées.
-- Le dossier `files/frontend` est vide : toutes les pages sont rendues par les gabarits PHP de ce dossier.
+- Les pages sont rendues côté serveur à partir des gabarits PHP de `files/frontend` : il n'y a pas d'application React. Avec Apache (MAMP) au lieu de `composer serve`, il faut faire pointer l'adresse `/assets/` vers `files/frontend/assets` (un `Alias` Apache).
 - Le compte MySQL `root` du `.env.example` ne convient que pour le développement. En démonstration, il vaut mieux utiliser un compte dédié qui n'a de droits que sur `bts_web`.

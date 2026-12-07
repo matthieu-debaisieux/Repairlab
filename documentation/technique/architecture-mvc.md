@@ -24,7 +24,7 @@ flowchart LR
 | Vue | Affiche du HTML échappé | Ne fait ni SQL ni décision de droit |
 | Base de données | Contraintes, vues (`v_equipements_catalogue`, `v_incidents_suivi`), triggers d'historique, procédure stockée `sp_creer_reservation` | |
 
-Fichiers réels : `src/Controller` (`EquipmentController`, `ReservationController`, `IncidentController`, `AuthController`), `src/Service` (`EquipmentService`, `ReservationService`, `IncidentService`, `TechnicienDashboardService`, `AuthService`), `src/Repository`, `templates/`.
+Fichiers réels : `src/Controller` (`EquipmentController`, `ReservationController`, `IncidentController`, `AuthController`), `src/Service` (`EquipmentService`, `ReservationService`, `IncidentService`, `TechnicienDashboardService`, `AuthService`), `src/Repository` (dans `files/backend`), et les vues dans `files/frontend/templates/`.
 
 ## Où vit chaque règle
 

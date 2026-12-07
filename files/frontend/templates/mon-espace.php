@@ -177,6 +177,12 @@ require __DIR__ . '/layout/header.php';
         const tbl = document.getElementById(tableId);
         if (!tbl) return;
         const rows = Array.from(tbl.querySelectorAll('tbody tr'));
+        // Quand le filtre ne laisse aucune ligne, on cache le tableau et on l'indique par un message.
+        const wrap = tbl.closest('.table-wrap') || tbl;
+        const empty = document.createElement('p');
+        empty.className = 'vide';
+        empty.textContent = 'Aucun résultat pour ce filtre. Choisissez « Toutes » / « Tous » pour voir l\'historique.';
+        wrap.after(empty);
 
         const run = () => {
             const mode = sel ? sel.value : 'TOUS';
@@ -191,6 +197,9 @@ require __DIR__ . '/layout/header.php';
                 const okText = q === '' || txt.includes(q);
                 tr.style.display = (okStatut && okText) ? '' : 'none';
             });
+            const visible = rows.some((tr) => tr.style.display !== 'none');
+            wrap.style.display = visible ? '' : 'none';
+            empty.style.display = visible ? 'none' : '';
         };
 
         if (sel) sel.addEventListener('change', run);

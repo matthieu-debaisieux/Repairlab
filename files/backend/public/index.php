@@ -36,7 +36,8 @@ $app = AppFactory::create();
 
 $database = DatabaseFactory::create($settings['database']);
 $session = new Session();
-$renderer = new ViewRenderer($root . '/templates', $session);
+// Le front (gabarits PHP et feuille de style) est dans files/frontend, à côté du backend.
+$renderer = new ViewRenderer(dirname($root) . '/frontend/templates', $session);
 
 $reservationService = new ReservationService(
     new ReservationRepository($database),

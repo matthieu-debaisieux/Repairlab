@@ -37,7 +37,7 @@ require __DIR__ . '/layout/header.php';
 <?php if ($dashboard !== null): ?>
     <div class="kpis">
         <div class="kpi"><strong><?= (int) $dashboard['kpis']['pending_reservations_count'] ?></strong>Demandes en attente</div>
-        <div class="kpi"><strong><?= (int) $dashboard['kpis']['open_incidents_count'] ?></strong>Incidents actifs</div>
+        <div class="kpi"><strong><?= (int) $dashboard['kpis']['open_incidents_count'] ?></strong>Incidents non clôturés</div>
         <div class="kpi"><strong><?= (int) $dashboard['kpis']['out_of_service_count'] ?></strong>Machines hors service</div>
         <div class="kpi"><strong><?= (int) ($dashboard['kpis']['to_check_reservations_count'] ?? 0) ?></strong>Réservations à vérifier</div>
     </div>
@@ -180,7 +180,7 @@ require __DIR__ . '/layout/header.php';
         </div>
     <?php endif; ?>
 
-    <h2>Incidents actifs</h2>
+    <h2>Incidents non clôturés</h2>
     <?php if ($dashboard['open_incidents'] === []): ?>
         <p class="vide">Aucun incident actif.</p>
     <?php else: ?>
@@ -209,7 +209,7 @@ require __DIR__ . '/layout/header.php';
     <?php if ($dashboard['out_of_service_equipments'] === []): ?>
         <p class="vide">Toutes les machines sont en service.</p>
     <?php else: ?>
-        <ul class="card">
+        <ul class="card liste-simple">
             <?php foreach ($dashboard['out_of_service_equipments'] as $m): ?>
                 <li><span class="badge badge-hs">Hors service</span> <strong><?= $e($m['nom']) ?></strong> <span class="muted">(<?= $e($m['localisation']) ?>)</span></li>
             <?php endforeach; ?>

@@ -52,7 +52,22 @@ const ID_PRUSA = 1;
 const ID_ADHERENT = 3;     // Camille Durand (ADHERENT)
 const ID_TECHNICIEN = 2;   // Karim Benali (TECHNICIEN)
 
-$jour = jour(30);
+// Premier jour, à partir de J+30, sans créneau prioritaire ni réservation sur la machine :
+// des données laissées par d'autres scripts ne doivent pas fausser le test.
+$plus = 30;
+do {
+    $jour = jour($plus++);
+    $occupe = $database->has('CRENEAU_PRIORITAIRE', [
+        'id_equipement' => ID_PRUSA,
+        'date_debut[<]' => "$jour 23:59:59",
+        'date_fin[>]' => "$jour 00:00:00",
+    ]) || $database->has('RESERVATION', [
+        'id_equipement' => ID_PRUSA,
+        'date_debut[<]' => "$jour 23:59:59",
+        'date_fin[>]' => "$jour 00:00:00",
+        'statut' => ['DEMANDEE', 'CONFIRMEE'],
+    ]);
+} while ($occupe && $plus < 400);
 $reservationsCreees = [];
 $creneauTest = null;
 

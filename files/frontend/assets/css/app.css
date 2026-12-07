@@ -91,7 +91,7 @@ dl.details dd, .intervention dd { margin: 0; }
 .kpi strong { display: block; font-size: 1.8rem; color: var(--text); line-height: 1.2; }
 
 /* ---------- Boutons ---------- */
-button, .btn, a.btn {
+button, .btn {
     display: inline-block; padding: .55rem 1rem; border-radius: .45rem; border: 1px solid var(--primary);
     background: var(--primary); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
     text-decoration: none; line-height: 1.3;
@@ -190,3 +190,6 @@ tbody tr:hover { background: #fafbfc; }
 fieldset.choices { flex-direction: column; gap: .4rem; }
 fieldset.choices legend { font-weight: 600; font-size: .93rem; margin-bottom: .3rem; }
 label.choice { flex: 0 0 auto; flex-direction: row; align-items: center; gap: .5rem; font-weight: 400; }
+
+/* Liste sans puces (machines hors service) */
+ul.liste-simple { list-style: none; display: grid; gap: .5rem; }

@@ -22,7 +22,12 @@ Application web de gestion d'atelier partagé (fablab) : catalogue d'équipement
 
 ## Structure du dépôt
 
-Le code applicatif se trouve dans `files/backend/`. Les chemins ci-dessous sont relatifs à ce dossier, sauf `documentation/` qui est à la racine.
+Le code est séparé en deux dossiers :
+
+* `files/backend/` — **le back** : configuration, routes, contrôleurs, règles métier, accès SQL, scripts de base de données et tests.
+* `files/frontend/` — **le front** : les pages (gabarits PHP dans `templates/`, avec l'en-tête et le pied de page communs dans `templates/layout/`) et la feuille de style (`assets/css/app.css`). Le back rend ces pages ; il n'y a pas d'application JavaScript séparée.
+
+Sauf mention contraire, les chemins ci-dessous sont relatifs à `files/backend/` ; `documentation/` est à la racine.
 
 * `database/` — Scripts SQL à exécuter impérativement dans l'ordre numérique :
   * `01_schema.sql` : création des tables, clés étrangères et contraintes d'intégrité
@@ -32,7 +37,7 @@ Le code applicatif se trouve dans `files/backend/`. Les chemins ci-dessous sont 
   * `05_views.sql` : vues SQL exploitées par les repositories (`v_equipements_catalogue`, `v_incidents_suivi`)
 * `src/` — Code applicatif PHP (`Controller`, `Service`, `Repository`, `Domain`, `Middleware`, `Http`, `Database`)
 * `routes/` — Définition des routes web (`web.php`, `auth.php`) et de l'API JSON (`api.php`)
-* `templates/` — Gabarits PHP : `home.php` (catalogue), `equipement.php` (fiche), `login.php`, `mon-espace.php` (espace personnel), `espace.php` (tableau de bord technicien), `incident.php` (détail d'un incident)
+* `../frontend/templates/` — Gabarits PHP (le front) : `home.php` (catalogue), `equipement.php` (fiche), `login.php`, `mon-espace.php` (espace personnel), `espace.php` (tableau de bord technicien), `incident.php` (détail d'un incident)
 * `tests/` — Scripts de vérification automatisés et tests de recette
 * `documentation/` (racine) — Cahier des charges, contrat API, architecture et notes d'évolution (`evolution-EV-MAT-01.md`)
 

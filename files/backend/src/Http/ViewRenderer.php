@@ -8,9 +8,9 @@ use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 
 /**
- * Rend un gabarit PHP de templates/.
+ * Rend un gabarit PHP du front (files/frontend/templates/).
  * Si une Session est fournie, chaque gabarit reçoit aussi $currentUser (utilisateur connecté ou null)
- * et $layoutCsrf (jeton CSRF), utilisés par l'en-tête commun (templates/layout/header.php)
+ * et $layoutCsrf (jeton CSRF), utilisés par l'en-tête commun (files/frontend/templates/layout/header.php)
  * pour afficher le menu selon le rôle et le bouton de déconnexion.
  */
 final class ViewRenderer
