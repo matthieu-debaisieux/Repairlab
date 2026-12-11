@@ -14,7 +14,8 @@ declare(strict_types=1);
  *       par défaut dans database/backups/NOM_AAAAMMJJ_HHMMSS.sql.
  *
  *   php bin/db.php restore FICHIER [--database=NOM] [--yes]
- *       Recharge une sauvegarde avec le client mysql.
+ *       Recharge une sauvegarde avec le client mysql. Sous un autre nom que la base d'origine,
+ *       les références à l'ancienne base (définitions des vues) sont remplacées.
  *
  * La connexion vient du .env (comme l'application). --database permet de viser une autre base,
  * par exemple une base de test. Toute commande qui écrase une base contenant déjà des tables
@@ -156,6 +157,21 @@ function verifier(PDO $pdo, string $base): bool
         $ok = $ok && $bon;
         echo ($bon ? '  [OK]     ' : '  [ERREUR] ') . "$libelle : $obtenu" . PHP_EOL;
     }
+    // Une vue ne doit lire que les tables de sa propre base (piège d'une sauvegarde restaurée sous un autre nom).
+    $autres = array_diff($pdo->query('SHOW DATABASES')->fetchAll(PDO::FETCH_COLUMN), [$base]);
+    $stmt = $pdo->prepare('SELECT TABLE_NAME, VIEW_DEFINITION FROM information_schema.VIEWS WHERE TABLE_SCHEMA = ?');
+    $stmt->execute([$base]);
+    $vuesExternes = [];
+    foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $vue) {
+        foreach ($autres as $autre) {
+            if (str_contains((string) $vue['VIEW_DEFINITION'], '`' . $autre . '`.')) {
+                $vuesExternes[] = $vue['TABLE_NAME'] . ' -> ' . $autre;
+            }
+        }
+    }
+    $ok = $ok && $vuesExternes === [];
+    echo ($vuesExternes === [] ? '  [OK]     ' : '  [ERREUR] ') . 'Vues limitées à la base ' . $base
+        . ($vuesExternes === [] ? '' : ' (lisent une autre base : ' . implode(', ', $vuesExternes) . ')') . PHP_EOL;
     foreach (['UTILISATEUR', 'EQUIPEMENT', 'RESERVATION', 'INCIDENT', 'INTERVENTION'] as $table) {
         $n = (int) $pdo->query("SELECT COUNT(*) FROM `$base`.`$table`")->fetchColumn();
         $ok = $ok && $n > 0;
@@ -261,6 +277,14 @@ function backup(array $db, array $options, string $root): void
     sortir("Sauvegarde de « $base » écrite dans $sortie (" . round(filesize($sortie) / 1024) . ' Ko).', 0);
 }
 
+/** Nom de la base sauvegardée, lu dans l'en-tête de mysqldump (« -- Host: ...    Database: NOM »). */
+function baseDOrigine(string $fichier): ?string
+{
+    $entete = (string) file_get_contents($fichier, false, null, 0, 2000);
+
+    return preg_match('/^-- Host: .*Database: ([A-Za-z0-9_]{1,64})\s*$/m', $entete, $m) ? $m[1] : null;
+}
+
 function restore(array $db, array $options, array $arguments): void
 {
     $fichier = $arguments[0] ?? sortir('Indiquez le fichier à restaurer : php bin/db.php restore FICHIER [--database=NOM] [--yes]');
@@ -272,7 +296,22 @@ function restore(array $db, array $options, array $arguments): void
     exigerConfirmation($pdo, $base, $options, 'la restauration');
     $pdo->exec("CREATE DATABASE IF NOT EXISTS `$base` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
 
-    $code = lancer([outilMysql('mysql'), ...connexionCli($db), $base], $db, $fichier);
+    // mysqldump (MySQL 5.7) écrit le nom de la base d'origine dans la définition des vues
+    // (`bts_web`.`incident`...). Restaurée sous un autre nom, la base aurait des vues qui lisent
+    // encore l'ancienne base : on remplace donc ce nom dans une copie temporaire du fichier.
+    $source = baseDOrigine($fichier);
+    $aCharger = $fichier;
+    if ($source !== null && $source !== $base) {
+        $aCharger = tempnam(sys_get_temp_dir(), 'restore_');
+        $sql = str_replace('`' . $source . '`.', '`' . $base . '`.', (string) file_get_contents($fichier));
+        file_put_contents($aCharger, $sql);
+        echo "Sauvegarde de « $source » restaurée sous le nom « $base » : références à « $source » remplacées." . PHP_EOL;
+    }
+
+    $code = lancer([outilMysql('mysql'), ...connexionCli($db), $base], $db, $aCharger);
+    if ($aCharger !== $fichier) {
+        unlink($aCharger);
+    }
     if ($code !== 0) {
         sortir("Échec de la restauration (code $code).");
     }
