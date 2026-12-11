@@ -16,7 +16,11 @@ Version du 11 décembre 2026. Les commandes se lancent depuis `files/backend/`, 
 
 ## 2. Variables d'environnement
 
-Elles sont lues dans `files/backend/.env` (copie de `.env.example`) ou dans l'environnement réel du processus, qui a priorité. **`.env` n'est jamais versionné** (exclu par `.gitignore`).
+Elles sont lues dans `files/backend/.env` (copie de `.env.example`) ou dans l'environnement réel, qui a priorité **à condition que PHP le voie dans `$_SERVER` ou `$_ENV`**. **`.env` n'est jamais versionné** (exclu par `.gitignore`).
+
+- En ligne de commande (tests, `bin/db.php`), une variable du terminal est prise en compte : `DB_NAME=bts_test composer test:db`.
+- Avec Apache, déclarer les variables par `SetEnv` (elles arrivent dans `$_SERVER`).
+- Avec le serveur intégré (`composer serve`), une variable du terminal est **ignorée** si `variables_order` ne contient pas `E` (valeur par défaut du php.ini : `GPCS`) : la base du `.env` est utilisée. Constaté le 11/12/2026 pendant l'incident INC-MAT-01. Pour viser une autre base : `DB_NAME=bts_test php -d variables_order=EGPCS -S 127.0.0.1:8080 -t public public/router.php`.
 
 | Variable | Rôle | Développement | Production |
 |---|---|---|---|
