@@ -17,6 +17,10 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 
+// Sortie mise en tampon (affichée en fin de script) : en ligne de commande, le premier echo
+// marquerait les en-têtes comme envoyés, et la connexion / déconnexion ne pourraient plus
+// régénérer l'identifiant de session ni poser le cookie.
+ob_start();
 ini_set('session.use_cookies', '0');
 ini_set('session.cache_limiter', '');
 if (session_status() !== PHP_SESSION_ACTIVE) {
