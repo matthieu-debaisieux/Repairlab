@@ -1,7 +1,7 @@
 # Rapport de recette — RepairLab
 
 **Projet :** RepairLab (La Fabrique Commune) — Matthieu Debaisieux
-**Version :** commit `9a8dd9b` (branche `main`), avant le tag `v1.0.0`
+**Version :** commits `9a8dd9b` puis `d081915` (branche `main`), avant le tag `v1.0.0`
 **Date :** 11 décembre 2026, exécution vers 09 h 50
 **Environnement :** Windows 11, PHP 8.5.11, MySQL 5.7.24 (MAMP), base `bts_web` (jeu d'essai de `02_seed.sql`), puis base `bts_restore` restaurée depuis une sauvegarde
 
@@ -10,11 +10,11 @@
 ```bash
 cd files/backend
 composer db:rebuild -- --yes   # base neuve + jeu d'essai
-composer test:db               # 11 scripts, bilan PASS / FAIL par script
+composer test:db               # 12 scripts, bilan PASS / FAIL par script
 composer test                  # contrat JsonInput, sans base
 ```
 
-**Résultat de l'exécution du 11/12/2026 : 156 PASS / 0 FAIL** (catalogue 12, réservations 15, recette 8, R6 17, confirmation 5, EV-MAT-01 13, R3 marquage 12, R3 traitement 16, interventions 21, CSRF 16, socle 21) ; `composer test` : « Contrat JsonInput : 4 scénarios verts ». La même suite a donné 135 PASS / 0 FAIL sur une base restaurée depuis une sauvegarde (avant l'ajout de `test_socle_http.php`, voir [deploiement.md](deploiement.md#9-compte-rendu-du-test-de-sauvegarde--restauration)).
+**Résultat de l'exécution du 11/12/2026 : 173 PASS / 0 FAIL** (catalogue 12, réservations 15, recette 8, R6 17, confirmation 5, EV-MAT-01 13, R3 marquage 12, R3 traitement 16, interventions 21, CSRF 16, socle 21, INC-MAT-01 17) ; `composer test` : « Contrat JsonInput : 4 scénarios verts ». La même suite a donné 135 PASS / 0 FAIL sur une base restaurée depuis une sauvegarde (avant l'ajout de `test_socle_http.php` et `test_inc_mat_01.php`, voir [deploiement.md](deploiement.md#9-compte-rendu-du-test-de-sauvegarde--restauration)).
 
 Chaque ligne ci-dessous renvoie au script de `files/backend/tests/` et au libellé exact affiché par le test. Le statut ✅ vient de cette exécution.
 
@@ -80,6 +80,7 @@ Comptes du jeu d'essai : Camille Durand (id 3, adhérent), Karim Benali (id 2, t
 | T46 | Trigger `trg_incident_apres_insertion` | — | Insertion d'un incident | 1 ligne `NULL -> OUVERT` | `test_r6_incidents.php` → « Trigger insertion -> 1 ligne dans HISTORIQUE_INCIDENT » ; `test_socle_http.php` → « Trigger insertion : 1 ligne d'historique » | ✅ |
 | T47 | Trigger `trg_incident_apres_modification` (effet) | Incident `OUVERT` | `UPDATE statut = 'EN_COURS'` | 1 ligne `OUVERT -> EN_COURS` | `test_socle_http.php` → « UPDATE du statut -> 1 ligne ajoutée OUVERT -> EN_COURS » | ✅ |
 | T48 | Trigger (non-déclenchement) | Incident `OUVERT` | `UPDATE` du titre, statut inchangé | Aucune ligne ajoutée | `test_socle_http.php` → « UPDATE sans changement de statut -> trigger sans effet (toujours 1 ligne) » | ✅ |
+| T50 | INC-MAT-01 | Incident `OUVERT` | Adhérent et sauts d'étape (formulaire, API) | Refus, base inchangée ; parcours légitime tracé | `test_inc_mat_01.php` (17 libellés) | ✅ |
 | T49 | Reconstruction | Base vierge | `composer db:rebuild -- --database=…` | 11 tables, 2 vues, procédure, 2 triggers, jeu d'essai | Sortie de `db:rebuild` (voir [deploiement.md](deploiement.md)) | ✅ |
 
 ## Tests des règles contractuelles (résumé)
@@ -101,11 +102,15 @@ Comptes du jeu d'essai : Camille Durand (id 3, adhérent), Karim Benali (id 2, t
 
 ## Non-régression après évolution (EV-MAT-01)
 
-`test_ev_mat_01.php` (13 PASS) vérifie les trois motifs distincts (`ATELIER_PRIORITAIRE` 403, `PANNE_BLOQUANTE` 409, `CRENEAU_OCCUPE` 409), l'absence d'écriture en cas de refus, l'ordre des contrôles et un message différent par motif. La suite complète a été rejouée le 11/12/2026 après les corrections du jour : 156 PASS / 0 FAIL.
+`test_ev_mat_01.php` (13 PASS) vérifie les trois motifs distincts (`ATELIER_PRIORITAIRE` 403, `PANNE_BLOQUANTE` 409, `CRENEAU_OCCUPE` 409), l'absence d'écriture en cas de refus, l'ordre des contrôles et un message différent par motif. La suite complète a été rejouée le 11/12/2026 après les corrections du jour : 173 PASS / 0 FAIL.
 
 ## Non-régression après incident (INC-MAT-01)
 
-Voir [rapport-incident.md](rapport-incident.md) : essais rejoués au niveau HTTP et test de non-régression associé.
+Incident reçu : INC-MAT-01 (clôture supposée d'un incident hors procédure). Conclusion : non reproduit, protections vérifiées ; aucune correction de code. Voir [rapport-incident.md](rapport-incident.md).
+
+- Test ajouté : `test_inc_mat_01.php` (17 PASS) : adhérent refusé par formulaire et API, sauts d'étape du technicien refusés, état et historique inchangés en base après chaque refus, parcours légitime tracé avec l'auteur, R3 cohérente (409 pendant la panne, 201 après clôture).
+- Scénario manuel rejouable : `tests/inc-mat-01-curl.sh` (curl sur le serveur, base de test).
+- Tests rejoués : suite complète, 173 PASS / 0 FAIL.
 
 ## Anomalies connues
 
