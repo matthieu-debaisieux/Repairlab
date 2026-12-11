@@ -16,7 +16,7 @@ Application web de gestion d'atelier partagé (fablab) : catalogue d'équipement
 ## Technologies
 
 * **Backend :** PHP 8.5 (compatible PHP 8.2+), Slim 4, Medoo
-* **Base de données :** MySQL 8 (compatible MySQL 5.7.24+, moteur `InnoDB`, encodage `utf8mb4`)
+* **Base de données :** MySQL 5.7.24+ ou 8 (moteur `InnoDB`, encodage `utf8mb4`) ; vérifié le 11/12/2026 sur MySQL 5.7.24 (MAMP)
 * **Frontend :** Templates PHP / HTML / CSS avec protection CSRF et échappement XSS
 * **Tests & Qualité :** Composer (`composer test:db`)
 
@@ -39,7 +39,7 @@ Sauf mention contraire, les chemins ci-dessous sont relatifs à `files/backend/`
 * `routes/` — Définition des routes web (`web.php`, `auth.php`) et de l'API JSON (`api.php`)
 * `../frontend/templates/` — Gabarits PHP (le front) : `home.php` (catalogue), `equipement.php` (fiche), `login.php`, `mon-espace.php` (espace personnel), `espace.php` (tableau de bord technicien), `incident.php` (détail d'un incident)
 * `tests/` — Scripts de vérification automatisés et tests de recette
-* `documentation/` (racine) — Cahier des charges, contrat API, architecture et notes d'évolution (`evolution-EV-MAT-01.md`)
+* `documentation/` (racine) — Cahier des charges, contrat API, architecture, évolution, recette, déploiement, démonstration, rapport d'incident, MLD (voir « Preuves »)
 
 ## Installation et reconstruction de la base
 
@@ -91,24 +91,26 @@ composer db:restore -- database/backups/bts_web_AAAAMMJJ_HHMMSS.sql --yes
 ```
 
 * `db:backup` enregistre toute la base avec `mysqldump` : tables, données, procédure, triggers et vues. Le fichier va dans `database/backups/`, qui est exclu de Git car il contient des données.
-* `db:restore` recharge un fichier de sauvegarde avec le client `mysql`, puis fait les mêmes vérifications que `db:rebuild`. Il crée la base si besoin et exige `--yes` si elle contient déjà des tables.
+* `db:restore` recharge un fichier de sauvegarde avec le client `mysql`, puis fait les mêmes vérifications que `db:rebuild`. Il crée la base si besoin et exige `--yes` si elle contient déjà des tables. Avec `--database=AUTRE_BASE`, les références à la base d'origine (définitions des vues) sont remplacées : la restauration dans une base vierge a été testée le 11/12/2026 (compte rendu dans [documentation/deploiement.md](documentation/deploiement.md)).
 * Les outils `mysqldump` et `mysql` sont cherchés dans la variable `MYSQL_BIN`, puis dans le `PATH`, puis dans les dossiers de MAMP (`C:\MAMP\bin\mysql\bin`). Le mot de passe leur est transmis par la variable `MYSQL_PWD`, jamais sur la ligne de commande.
 * Une sauvegarde contient `DEFINER=root@localhost` pour les vues et les triggers. Pour la restaurer sur un autre serveur, il faut ce même compte, ou reconstruire avec `db:rebuild`.
 
 ## Comptes de démonstration
 
-| E-mail | Rôle |
-| --- | --- |
-| `alice.martin@fabrique.example` | Administrateur |
-| `karim.benali@fabrique.example` | Technicien |
-| `camille.durand@fabrique.example` | Adhérent |
-| `lucas.moreau@fabrique.example` | Adhérent |
-| `ines.petit@fabrique.example` | Adhérent |
-| `hugo.roux@fabrique.example` | Adhérent |
+Comptes fictifs du jeu d'essai (`database/02_seed.sql`), créés par `composer db:rebuild`. Le mot de passe est le même pour tous et ne sert qu'à la démonstration.
+
+| E-mail | Rôle | Mot de passe |
+| --- | --- | --- |
+| `alice.martin@fabrique.example` | Administrateur | `repairlab2026` |
+| `karim.benali@fabrique.example` | Technicien | `repairlab2026` |
+| `camille.durand@fabrique.example` | Adhérent | `repairlab2026` |
+| `lucas.moreau@fabrique.example` | Adhérent | `repairlab2026` |
+| `ines.petit@fabrique.example` | Adhérent | `repairlab2026` |
+| `hugo.roux@fabrique.example` | Adhérent | `repairlab2026` |
 
 ## Pages et API
 
-Les routes HTML et les routes `/api/...` appellent les mêmes services : une règle métier donne le même refus dans les deux canaux. Les formulaires HTML exigent un jeton CSRF ; les écritures de l'API exigent `Content-Type: application/json`. Le détail de l'API est dans [documentation/technique/contrat-api.md](documentation/technique/contrat-api.md).
+Les routes HTML et les routes `/api/...` appellent les mêmes services : une règle métier donne le même refus dans les deux canaux. Les formulaires HTML exigent un jeton CSRF (sinon 403) ; les écritures de l'API exigent `Content-Type: application/json`, et une création renvoie `201` avec l'en-tête `Location`. Le détail de l'API est dans [documentation/technique/contrat-api.md](documentation/technique/contrat-api.md).
 
 ### Pages Web
 | Route | Accès | Description |
@@ -163,7 +165,12 @@ La commande `composer test:db` exécute la batterie de tests d'intégration sur 
 * **Évolution EV-MAT-01** (`test_ev_mat_01.php`) : trois motifs de refus distincts, statuts HTTP et ordre des contrôles.
 * **Marquage R3** (`test_r3_marquage.php`) : une panne bloquante marque « à vérifier » les réservations à venir (`DEMANDEE`/`CONFIRMEE`) ; le marquage n'est jamais effacé automatiquement.
 * **Traitement R3** (`test_r3_traitement.php`) : maintien refusé pendant la panne (`409 PANNE_BLOQUANTE`), annulation possible, maintien après résolution, droits et décisions invalides.
+* **CSRF des formulaires** (`test_csrf_formulaires.php`) : 403 sans jeton, avec un faux jeton ou un jeton vide sur tous les formulaires, aucune écriture en base ; parcours normal inchangé (303 puis GET).
+* **Socle HTTP et objets SQL** (`test_socle_http.php`) : connexion, déconnexion, accès par URL directe, statuts API 400/401/403/404/415/422, `CALL sp_creer_reservation` (effet et refus), trigger sans effet quand le statut ne change pas.
+* **Non-régression INC-MAT-01** (`test_inc_mat_01.php`) : clôture hors procédure refusée (adhérent, saut d'étape), base inchangée, parcours légitime tracé.
 * **Interventions** (`test_interventions.php`) : ouverture réservée au personnel et à un incident actif, dossier (champ absent conservé, champ vide effacé, retours à la ligne CRLF), participants `PARTICIPER`, fin refusée sans diagnostic (`422 DIAGNOSTIC_REQUIS`), lecture seule après la fin, incident non résolu tant qu'une intervention est en cours (`422 INTERVENTIONS_EN_COURS`), vue `v_incidents_suivi`.
+
+Les tests HTTP construisent la vraie application (`config/app.php`) et lui envoient des requêtes, sans serveur (`tests/http-app.php`). Résultat au 11/12/2026 : **173 PASS / 0 FAIL** (détail dans [documentation/recette.md](documentation/recette.md)).
 
 La commande `composer test` lance un test sans base (`http-input.php`) sur la lecture du JSON.
 
@@ -171,7 +178,7 @@ La commande `composer test` lance un test sans base (`http-input.php`) sur la le
 
 * **Protection SQL :** Requêtes préparées via Medoo et PDO (nettoyage systématique des variables de session SQL `@app_user_id` et `@motif_changement` après transaction).
 * **Protection XSS :** Échappement systématique des données affichées dans les gabarits HTML.
-* **Protection CSRF :** Jeton CSRF sur les formulaires HTML. Le canal JSON est choisi par l'adresse (`/api/...`), pas par l'en-tête `Accept`. Les écritures de l'API exigent `Content-Type: application/json` et une origine identique si l'en-tête `Origin` est présent.
+* **Protection CSRF :** Jeton CSRF sur tous les formulaires HTML, vérifié à un seul endroit (middleware `CsrfGuard`) : jeton absent ou invalide → 403 et page d'erreur, sans appeler le contrôleur. Le canal JSON est choisi par l'adresse (`/api/...`), pas par l'en-tête `Accept`. Les écritures de l'API exigent `Content-Type: application/json` et une origine identique si l'en-tête `Origin` est présent.
 * **Contrôle d'accès (RBAC) :** Vérification stricte des rôles (`ADHERENT`, `TECHNICIEN`, `ADMIN`) et de la propriété des ressources.
 
 ## Avancement du projet
@@ -190,7 +197,36 @@ La commande `composer test` lance un test sans base (`http-input.php`) sur la le
 | Traitement technicien des réservations à vérifier (R3) | Terminé |
 | Badge « Panne bloquante » sur le catalogue et la fiche | Terminé |
 | Gestion des interventions techniques (`INTERVENTION` / `PARTICIPER`) : diagnostic, action, résultat de test, état | Terminé |
-| Extensions (`R8`, `R9`, `R10`) et finalisation recette / démonstration | À faire |
+| Recette, démonstration, déploiement, rapport d'incident INC-MAT-01, MLD textuel | Terminé |
+| Extensions (`R8`, `R9`, `R10`) | Non réalisées |
+
+## Limites connues
+
+* **Extensions R8, R9 et R10 non réalisées.** Les colonnes et tables prévues existent (`controle_requis`, `CONTROLE`, `MAINTENANCE`) mais aucune règle ne les utilise. Conséquence : un technicien peut clôturer un incident sans intervention ni diagnostic (le dossier complet relève de R10) ; voir le [rapport d'incident](documentation/rapport-incident.md).
+* **Pas d'écran d'administration** (UC12) : comptes et inventaire se gèrent par les scripts SQL ; l'administrateur a les droits d'un technicien.
+* **Dates du jeu d'essai calculées à l'import** : `02_seed.sql` place les réservations, créneaux et incidents par rapport au jour où la base est reconstruite (`CURDATE()`). Relancer `composer db:rebuild` le jour d'une démonstration.
+* **Base testée :** MySQL 5.7.24 (MAMP), le 11/12/2026. Sur MySQL 5.7, les contraintes `CHECK` sont ignorées (appliquées à partir de MySQL 8.0.16) : les valeurs sont garanties par l'application.
+* **Pas de route `GET /api/reservations/{id}`** : l'en-tête `Location` renvoyé après une création de réservation désigne une adresse qui répond 404.
+* **Serveur intégré et variables d'environnement :** `DB_NAME=... composer serve` est ignoré (la base du `.env` est utilisée) ; voir [documentation/deploiement.md](documentation/deploiement.md).
+* **Application non déployée** sur un serveur public : démonstration en local.
+
+## Preuves
+
+| Livrable | Document |
+| --- | --- |
+| Cahier des charges | [documentation/cahier-des-charges.md](documentation/cahier-des-charges.md) |
+| Choix des règles | [documentation/choix-regles.md](documentation/choix-regles.md) |
+| Cas d'usage | [documentation/technique/cas-d-usage.md](documentation/technique/cas-d-usage.md) |
+| Modèle de données (MLD + diagramme) | [documentation/mld.md](documentation/mld.md) ; MCD Looping : `documentation/Looping1.lo1` |
+| Maquettes | `documentation/Maquettes RepairLab - La Fabrique Commune.pdf` |
+| Architecture | [documentation/technique/architecture-mvc.md](documentation/technique/architecture-mvc.md) |
+| Contrat API | [documentation/technique/contrat-api.md](documentation/technique/contrat-api.md) |
+| Évolution EV-MAT-01 | [documentation/evolution-EV-MAT-01.md](documentation/evolution-EV-MAT-01.md) |
+| Rapport d'incident INC-MAT-01 | [documentation/rapport-incident.md](documentation/rapport-incident.md) |
+| Recette (tests et résultats) | [documentation/recette.md](documentation/recette.md) ; tests dans `files/backend/tests/` |
+| Déploiement, sauvegarde et test de restauration | [documentation/deploiement.md](documentation/deploiement.md) |
+| Scénario de démonstration | [documentation/demonstration.md](documentation/demonstration.md) |
+| Scripts SQL (schéma, jeu d'essai, procédure, triggers, vues) | `files/backend/database/01_schema.sql` à `05_views.sql` |
 
 ## Auteur
 
