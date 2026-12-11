@@ -26,7 +26,7 @@ La Fabrique Commune partage imprimantes 3D, découpeuse laser et postes de soudu
 ### 2. Maquette / architecture / MCD-MLD (50 secondes)
 - Maquettes : `documentation/Maquettes RepairLab - La Fabrique Commune.pdf` (un écran).
 - Architecture : Slim 4, contrôleur → service → repository (Medoo) ; le front en gabarits PHP ; HTML et API appellent le même service ([architecture-mvc.md](technique/architecture-mvc.md)).
-- Données : [mld.md](mld.md) (11 tables) ; objets SQL : vues `v_equipements_catalogue` et `v_incidents_suivi`, procédure `sp_creer_reservation`, triggers d'historique des incidents.
+- Données : MCD ([MCD.png](MCD.png)) puis [mld.md](mld.md) (11 tables) ; objets SQL : vues `v_equipements_catalogue` et `v_incidents_suivi`, procédure `sp_creer_reservation`, triggers d'historique des incidents.
 
 ### 3. Parcours fonctionnel (1 minute)
 Fenêtre 1 : connexion **Camille Durand** (adhérente). Fiche de l'imprimante **Prusa MK4** : réserver **J+5 de 10 h 00 à 11 h 00** → « Réservation confirmée », visible dans « Mon espace ». Signaler un incident sur la **découpeuse laser** (« Le laser ne s'allume plus ») → page de l'incident, état `OUVERT`.
@@ -72,7 +72,7 @@ Mot de passe de tous les comptes de démonstration (fictifs) : `repairlab2026`.
 
 ## Preuves
 - Maquettes : `documentation/Maquettes RepairLab - La Fabrique Commune.pdf`
-- Modélisation : [mld.md](mld.md) ; `documentation/Looping1.lo1` (MCD Looping)
+- Modélisation : [MCD.png](MCD.png) ; [mld.md](mld.md) ; source Looping `documentation/Looping1.lo1`
 - API : [contrat-api.md](technique/contrat-api.md)
 - Tests : [recette.md](recette.md), `files/backend/tests/`
 - Git/issue : historique des commits ; issue d'évolution EV-MAT-01 et issue de suivi INC-MAT-01 sur GitHub

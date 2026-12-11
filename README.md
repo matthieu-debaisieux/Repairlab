@@ -217,7 +217,7 @@ La commande `composer test` lance un test sans base (`http-input.php`) sur la le
 | Cahier des charges | [documentation/cahier-des-charges.md](documentation/cahier-des-charges.md) |
 | Choix des règles | [documentation/choix-regles.md](documentation/choix-regles.md) |
 | Cas d'usage | [documentation/technique/cas-d-usage.md](documentation/technique/cas-d-usage.md) |
-| Modèle de données (MLD + diagramme) | [documentation/mld.md](documentation/mld.md) ; MCD Looping : `documentation/Looping1.lo1` |
+| Modèle de données (MCD, MLD, diagramme) | [MCD (image)](documentation/MCD.png) ; [documentation/mld.md](documentation/mld.md) ; source Looping : `documentation/Looping1.lo1` |
 | Maquettes | `documentation/Maquettes RepairLab - La Fabrique Commune.pdf` |
 | Architecture | [documentation/technique/architecture-mvc.md](documentation/technique/architecture-mvc.md) |
 | Contrat API | [documentation/technique/contrat-api.md](documentation/technique/contrat-api.md) |

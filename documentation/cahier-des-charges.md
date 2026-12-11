@@ -137,6 +137,10 @@ Aucune table de qualification, de stock de pièces ou de pointage n'est créée 
 
 `UTILISATEUR`, `CATEGORIE_EQUIPEMENT`, `EQUIPEMENT`, `RESERVATION`, `CRENEAU_PRIORITAIRE`, `INCIDENT`, `HISTORIQUE_INCIDENT`, `INTERVENTION`, `CONTROLE`, `MAINTENANCE`, plus l'association N–N `PARTICIPER` entre techniciens et interventions.
 
+![MCD RepairLab](MCD.png)
+
+MLD et diagramme générés depuis le schéma SQL : [mld.md](mld.md).
+
 ### Valeurs autorisées
 
 | Champ | Valeurs |

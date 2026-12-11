@@ -1,6 +1,12 @@
 # Modèle logique des données (MLD) — RepairLab
 
-Généré le 11 décembre 2026 à partir de `files/backend/database/01_schema.sql` (11 tables). Le MCD de référence est dans `documentation/Looping1.lo1` (Looping) ; son export en image ou PDF reste à faire.
+Généré le 11 décembre 2026 à partir de `files/backend/database/01_schema.sql` (11 tables). Le MCD de référence est dans `documentation/Looping1.lo1` (Looping), exporté en image ci-dessous.
+
+## MCD (Merise, export Looping)
+
+![MCD RepairLab](MCD.png)
+
+Passage au MLD : chaque entité devient une table ; une association 1,1 – 0,n donne une clé étrangère côté 1,1 (par exemple `signaler` → `INCIDENT.id_utilisateur`) ; `affecter` (0,1) donne la clé étrangère facultative `RESERVATION.id_creneau` ; `participer` (n – n) devient la table `PARTICIPER`. Deux colonnes de règles ont été ajoutées au MLD sans figurer sur le MCD : `RESERVATION.a_verifier` (R3) et `EQUIPEMENT.controle_requis` (R8).
 
 Notation : **clé primaire en gras**, `#` = clé étrangère, `?` = valeur facultative (NULL autorisé).
 
