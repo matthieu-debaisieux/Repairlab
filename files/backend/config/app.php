@@ -15,6 +15,7 @@ use App\Controller\ReservationController;
 use App\Database\DatabaseFactory;
 use App\Http\Session;
 use App\Http\ViewRenderer;
+use App\Middleware\CsrfGuard;
 use App\Repository\CreneauPrioritaireRepository;
 use App\Repository\EquipmentRepository;
 use App\Repository\IncidentRepository;
@@ -76,6 +77,9 @@ $incidentController = new IncidentController(
 
 $reservationController = new ReservationController($reservationService, $session, $renderer, $incidentRepository);
 
+// Ordre d'exécution (Slim exécute en premier le dernier middleware ajouté) :
+// erreurs -> routage -> lecture du corps -> CSRF des formulaires -> rôle de la route -> contrôleur.
+$app->add(new CsrfGuard($session));
 $app->addBodyParsingMiddleware();
 $app->addRoutingMiddleware();
 $app->addErrorMiddleware(

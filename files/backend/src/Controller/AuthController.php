@@ -38,12 +38,9 @@ final class AuthController
         ServerRequestInterface $request,
         ResponseInterface $response
     ): ResponseInterface {
+        // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
         $data = $request->getParsedBody();
         $data = is_array($data) ? $data : [];
-
-        if (!$this->session->checkCsrf($data['csrf'] ?? null)) {
-            return $this->renderLogin($response, 'Requête refusée : jeton CSRF absent ou invalide.', '', 403);
-        }
 
         $user = $this->auth->attempt($data['email'] ?? null, $data['password'] ?? null);
 
@@ -64,15 +61,7 @@ final class AuthController
         ServerRequestInterface $request,
         ResponseInterface $response
     ): ResponseInterface {
-        $data = $request->getParsedBody();
-        $data = is_array($data) ? $data : [];
-
-        if (!$this->session->checkCsrf($data['csrf'] ?? null)) {
-            $response->getBody()->write('Requête refusée : jeton CSRF absent ou invalide.');
-
-            return $response->withStatus(403);
-        }
-
+        // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
         $this->session->logout();
 
         return $this->redirect($response, '/login');

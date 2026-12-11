@@ -102,14 +102,9 @@ final class IncidentController
                 return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
             }
         } else {
+            // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
             $input = $request->getParsedBody();
             $input = is_array($input) ? $input : [];
-
-            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
-                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-                return $this->redirect($response, '/equipements');
-            }
         }
 
         $equipmentId = $input['equipmentId'] ?? null;
@@ -182,14 +177,9 @@ final class IncidentController
                 return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
             }
         } else {
+            // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
             $input = $request->getParsedBody();
             $input = is_array($input) ? $input : [];
-
-            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
-                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-                return $this->redirect($response, $back);
-            }
         }
 
         $nouvelEtat = is_string($input['nouvelEtat'] ?? null)
@@ -248,14 +238,9 @@ final class IncidentController
                 return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
             }
         } else {
+            // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
             $input = $request->getParsedBody();
             $input = is_array($input) ? $input : [];
-
-            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
-                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-                return $this->redirect($response, $back);
-            }
         }
 
         $rawBlocking = $input['bloquant'] ?? null;
@@ -384,14 +369,9 @@ final class IncidentController
                 return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
             }
         } else {
+            // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
             $input = $request->getParsedBody();
             $input = is_array($input) ? $input : [];
-
-            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
-                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-                return $this->redirect($response, $back);
-            }
         }
 
         try {
@@ -435,11 +415,6 @@ final class IncidentController
     private function wantsJson(Request $request): bool
     {
         return str_starts_with($request->getUri()->getPath(), '/api/');
-    }
-
-    private function isValidCsrf(mixed $received): bool
-    {
-        return is_string($received) && $received !== '' && hash_equals($this->session->csrfToken(), $received);
     }
 
     private function json(Response $response, array $payload, int $status = 200): Response

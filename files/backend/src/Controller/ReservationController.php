@@ -20,7 +20,8 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 /**
  * Le même contrôleur sert le formulaire HTML et l'API JSON, mais une seule décision :
  * celle de ReservationService. Le contrôleur ne fait que traduire le résultat.
- * - HTML : message flash (texte du motif) et redirection ; jeton CSRF obligatoire.
+ * - HTML : message flash (texte du motif) et redirection ; le jeton CSRF est vérifié avant,
+ *   par le middleware CsrfGuard (403 si absent ou invalide).
  * - API (/api/...) : JSON {"error": "<MOTIF>", "message": "..."} et statut HTTP du motif.
  */
 final class ReservationController
@@ -93,14 +94,9 @@ final class ReservationController
                 return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
             }
         } else {
+            // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
             $input = $request->getParsedBody();
             $input = is_array($input) ? $input : [];
-
-            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
-                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-                return $this->redirect($response, '/equipements');
-            }
         }
 
         $equipmentId = $input['equipmentId'] ?? null;
@@ -182,12 +178,6 @@ final class ReservationController
                 : $this->redirect($response, '/login');
         }
 
-        if (!$json && !$this->isValidCsrf($this->bodyValue($request, 'csrf'))) {
-            $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-            return $this->redirect($response, '/mon-espace');
-        }
-
         try {
             $updated = $this->reservationService->annuler(
                 (int) ($args['id'] ?? 0),
@@ -222,12 +212,6 @@ final class ReservationController
             return $json
                 ? $this->error($response, 'UNAUTHENTICATED', 'Connexion requise.', 401)
                 : $this->redirect($response, '/login');
-        }
-
-        if (!$json && !$this->isValidCsrf($this->bodyValue($request, 'csrf'))) {
-            $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-            return $this->redirect($response, '/technicien');
         }
 
         try {
@@ -273,14 +257,9 @@ final class ReservationController
                 return $this->error($response, 'INVALID_REQUEST', $exception->getMessage(), $exception->status);
             }
         } else {
+            // Le jeton CSRF a déjà été vérifié par le middleware CsrfGuard.
             $input = $request->getParsedBody();
             $input = is_array($input) ? $input : [];
-
-            if (!$this->isValidCsrf($input['csrf'] ?? null)) {
-                $this->session->flash('error', 'Requête refusée : jeton CSRF absent ou invalide.');
-
-                return $this->redirect($response, '/technicien');
-            }
         }
 
         $decision = is_string($input['decision'] ?? null) ? $input['decision'] : '';
@@ -317,18 +296,6 @@ final class ReservationController
     private function wantsJson(Request $request): bool
     {
         return str_starts_with($request->getUri()->getPath(), '/api/');
-    }
-
-    private function bodyValue(Request $request, string $key): mixed
-    {
-        $body = $request->getParsedBody();
-
-        return is_array($body) ? ($body[$key] ?? null) : null;
-    }
-
-    private function isValidCsrf(mixed $received): bool
-    {
-        return is_string($received) && $received !== '' && hash_equals($this->session->csrfToken(), $received);
     }
 
     /** Accepte uniquement une date réelle et complète ; retourne le format SQL, ou null. */
