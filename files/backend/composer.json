@@ -19,7 +19,7 @@
   "scripts": {
     "serve": "php -S 127.0.0.1:8080 -t public public/router.php",
     "test": "php tests/http-input.php",
-    "test:db": "php tests/test_catalogue_filtres.php && php tests/test_reservation.php && php tests/test_recette_mardi.php && php tests/test_r6_incidents.php && php tests/test_confirmation_demande.php && php tests/test_ev_mat_01.php && php tests/test_r3_marquage.php && php tests/test_r3_traitement.php && php tests/test_interventions.php && php tests/test_csrf_formulaires.php && php tests/test_socle_http.php",
+    "test:db": "php tests/test_catalogue_filtres.php && php tests/test_reservation.php && php tests/test_recette_mardi.php && php tests/test_r6_incidents.php && php tests/test_confirmation_demande.php && php tests/test_ev_mat_01.php && php tests/test_r3_marquage.php && php tests/test_r3_traitement.php && php tests/test_interventions.php && php tests/test_csrf_formulaires.php && php tests/test_socle_http.php && php tests/test_inc_mat_01.php",
     "db:rebuild": "php bin/db.php rebuild",
     "db:backup": "php bin/db.php backup",
     "db:restore": "php bin/db.php restore"
