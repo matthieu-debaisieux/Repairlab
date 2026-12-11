@@ -80,8 +80,8 @@ Comptes du jeu d'essai : Camille Durand (id 3, adhérent), Karim Benali (id 2, t
 | T46 | Trigger `trg_incident_apres_insertion` | — | Insertion d'un incident | 1 ligne `NULL -> OUVERT` | `test_r6_incidents.php` → « Trigger insertion -> 1 ligne dans HISTORIQUE_INCIDENT » ; `test_socle_http.php` → « Trigger insertion : 1 ligne d'historique » | ✅ |
 | T47 | Trigger `trg_incident_apres_modification` (effet) | Incident `OUVERT` | `UPDATE statut = 'EN_COURS'` | 1 ligne `OUVERT -> EN_COURS` | `test_socle_http.php` → « UPDATE du statut -> 1 ligne ajoutée OUVERT -> EN_COURS » | ✅ |
 | T48 | Trigger (non-déclenchement) | Incident `OUVERT` | `UPDATE` du titre, statut inchangé | Aucune ligne ajoutée | `test_socle_http.php` → « UPDATE sans changement de statut -> trigger sans effet (toujours 1 ligne) » | ✅ |
-| T50 | INC-MAT-01 | Incident `OUVERT` | Adhérent et sauts d'étape (formulaire, API) | Refus, base inchangée ; parcours légitime tracé | `test_inc_mat_01.php` (17 libellés) | ✅ |
 | T49 | Reconstruction | Base vierge | `composer db:rebuild -- --database=…` | 11 tables, 2 vues, procédure, 2 triggers, jeu d'essai | Sortie de `db:rebuild` (voir [deploiement.md](deploiement.md)) | ✅ |
+| T50 | INC-MAT-01 | Incident `OUVERT` | Adhérent et sauts d'étape (formulaire, API) | Refus, base inchangée ; parcours légitime tracé | `test_inc_mat_01.php` (17 libellés) | ✅ |
 
 ## Tests des règles contractuelles (résumé)
 
