@@ -7,6 +7,8 @@ use App\Repository\CreneauPrioritaireRepository;
 use App\Repository\ReservationRepository;
 use App\Service\ReservationService;
 
+// Application HTTP complète (avant tout affichage : la session démarre ici).
+require __DIR__ . '/http-app.php';
 
 $database = require __DIR__ . '/bootstrap.php';
 
@@ -149,6 +151,23 @@ try {
     $reservationsCreees[] = (int) $r10['id'];
     $annulee = $service->annuler((int) $r10['id'], ID_ADHERENT, 'ADHERENT');
     check('Annulation d\'une réservation à venir -> ANNULEE', ($annulee['status'] ?? $annulee['statut'] ?? null) === 'ANNULEE');
+
+    // 11. API : POST /api/reservations -> 201, en-tête Location vers la ressource créée.
+    connecterComme(ID_ADHERENT, 'ADHERENT');
+    $reponse = httpJson($app, 'POST', '/api/reservations', [
+        'equipmentId' => ID_PRUSA,
+        'debut' => "$jour 20:00:00",
+        'fin' => "$jour 21:00:00",
+    ]);
+    $idApi = (int) (corpsJson($reponse)['data']['id'] ?? 0);
+    if ($idApi > 0) {
+        $reservationsCreees[] = $idApi;
+    }
+    check('API POST /api/reservations -> 201', $reponse->getStatusCode() === 201, 'statut=' . $reponse->getStatusCode());
+    check('API POST /api/reservations -> Location /api/reservations/{id}',
+        $idApi > 0 && $reponse->getHeaderLine('Location') === '/api/reservations/' . $idApi,
+        'Location=' . $reponse->getHeaderLine('Location'));
+    deconnecter();
 } finally {
     if ($reservationsCreees !== []) {
         $database->delete('RESERVATION', ['id_reservation' => $reservationsCreees]);

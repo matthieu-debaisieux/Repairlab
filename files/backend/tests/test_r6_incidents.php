@@ -6,6 +6,9 @@ use App\Domain\IncidentRefuse;
 use App\Repository\IncidentRepository;
 use App\Service\IncidentService;
 
+// Application HTTP complète (avant tout affichage : la session démarre ici).
+require __DIR__ . '/http-app.php';
+
 $database = require __DIR__ . '/bootstrap.php';
 
 $repo = new IncidentRepository($database);
@@ -109,6 +112,26 @@ try {
     // 7. Vérification complète de l'historique tracé par trigger (5 états : NULL->OUVERT, EN_COURS, RESOLU, CLOTURE, OUVERT)
     $histFinal = $repo->history($idInc);
     checkR6('Historique complet tracé (5 entrées)', count($histFinal) === 5, 'count=' . count($histFinal));
+
+    // 8. API : POST /api/incidents -> 201, en-tête Location vers la ressource créée.
+    connecterComme(ID_ADHERENT_TEST, 'ADHERENT');
+    $reponse = httpJson($app, 'POST', '/api/incidents', [
+        'equipmentId' => ID_EQUIPEMENT_TEST,
+        'titre' => 'Test Location API',
+        'description' => 'Contrôle de l\'en-tête Location.',
+        'nature' => 'TECHNIQUE',
+    ]);
+    $idApi = (int) (corpsJson($reponse)['data']['id'] ?? 0);
+    if ($idApi > 0) {
+        $incidentsCrees[] = $idApi;
+    }
+    checkR6('API POST /api/incidents -> 201', $reponse->getStatusCode() === 201, 'statut=' . $reponse->getStatusCode());
+    checkR6('API POST /api/incidents -> Location /api/incidents/{id}',
+        $idApi > 0 && $reponse->getHeaderLine('Location') === '/api/incidents/' . $idApi,
+        'Location=' . $reponse->getHeaderLine('Location'));
+    $suivi = httpJson($app, 'GET', $reponse->getHeaderLine('Location'));
+    checkR6('GET sur l\'adresse Location -> 200', $suivi->getStatusCode() === 200, 'statut=' . $suivi->getStatusCode());
+    deconnecter();
 } finally {
     if ($incidentsCrees !== []) {
         $database->delete('HISTORIQUE_INCIDENT', ['id_incident' => $incidentsCrees]);

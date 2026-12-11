@@ -1,6 +1,6 @@
 # Contrat API — RepairLab
 
-Version initiale du 24 novembre 2026, alignée sur le code le 3 décembre 2026 (`files/backend/routes/api.php`, contrôleurs et services).
+Version initiale du 24 novembre 2026, alignée sur le code le 11 décembre 2026 (`files/backend/routes/api.php`, contrôleurs et services).
 
 ## Conventions
 
@@ -18,7 +18,7 @@ Version initiale du 24 novembre 2026, alignée sur le code le 3 décembre 2026 (
 | Code | Usage |
 |---|---|
 | 200 | Lecture ou modification réussie |
-| 201 | Création réussie |
+| 201 | Création réussie, avec l'en-tête `Location` vers la ressource créée (réservation, incident) |
 | 400 | JSON mal formé ou qui n'est pas un objet (`INVALID_REQUEST`) |
 | 401 | Non connecté (`UNAUTHENTICATED`) |
 | 403 | Droit insuffisant (`FORBIDDEN`, `ACCES_REFUSE`), créneau réservé à un atelier (`ATELIER_PRIORITAIRE`, R1), transition d'état interdite (`TRANSITION_INTERDITE`, R6), origine refusée |
@@ -35,11 +35,11 @@ Version initiale du 24 novembre 2026, alignée sur le code le 3 décembre 2026 (
 | GET | `/api/equipment` | Public | `?q=`, `?category=` (identifiant ou libellé), `?status=` (`EN_SERVICE`, `HORS_SERVICE`) | 200 liste des équipements visibles (tableau, vide si aucun résultat) | 422 `VALIDATION_ERROR` (statut inconnu) |
 | GET | `/api/equipment/{id}` | Public | | 200 fiche de l'équipement | 404 `EQUIPMENT_NOT_FOUND` |
 | GET | `/api/reservations` | Connecté | | 200 réservations de l'utilisateur connecté (chacun ne voit que les siennes) | 401 |
-| POST | `/api/reservations` | Connecté | `equipmentId`, `debut`, `fin` | 201 réservation `CONFIRMEE` | 401 ; 403 `ATELIER_PRIORITAIRE` (adhérent sur créneau prioritaire, R1) ; 404 `EQUIPEMENT_INCONNU` ; 409 `PANNE_BLOQUANTE` (R3) ; 409 `CRENEAU_OCCUPE` ; 422 `VALIDATION_ERROR`, `DATES_INVALIDES`, `DATE_PASSEE`, `REFERENCE_INVALIDE` |
+| POST | `/api/reservations` | Connecté | `equipmentId`, `debut`, `fin` | 201 réservation `CONFIRMEE`, en-tête `Location: /api/reservations/{id}` | 401 ; 403 `ATELIER_PRIORITAIRE` (adhérent sur créneau prioritaire, R1) ; 404 `EQUIPEMENT_INCONNU` ; 409 `PANNE_BLOQUANTE` (R3) ; 409 `CRENEAU_OCCUPE` ; 422 `VALIDATION_ERROR`, `DATES_INVALIDES`, `DATE_PASSEE`, `REFERENCE_INVALIDE` |
 | POST | `/api/reservations/{id}/annuler` | Propriétaire, technicien ou admin | | 200 réservation `ANNULEE` | 401 ; 403 `ACCES_REFUSE` ; 404 `RESERVATION_INTROUVABLE` ; 422 `TRANSITION_INVALIDE` (réservation déjà annulée, terminée ou passée) |
 | POST | `/api/reservations/{id}/confirmer` | Technicien, admin | | 200 réservation `CONFIRMEE` | 401 ; 403 ; 404 `RESERVATION_INTROUVABLE` ; 409 `CRENEAU_OCCUPE` ; 422 `STATUT_INVALIDE` (statut différent de `DEMANDEE`) |
 | POST | `/api/reservations/{id}/verification` | Technicien, admin | `decision` : `MAINTENIR` ou `ANNULER` | 200 réservation traitée (R3) | 401 ; 403 ; 404 `RESERVATION_INTROUVABLE` ; 409 `PANNE_BLOQUANTE` (maintien demandé alors que la panne bloquante est toujours active) ; 422 `STATUT_INVALIDE` (décision inconnue, réservation non marquée, ou modifiée entre-temps) ; 422 `TRANSITION_INVALIDE` (réservation annulée, terminée ou passée) |
-| POST | `/api/incidents` | Connecté | `equipmentId`, `titre` (150 car. max), `description` (5000 car. max), `nature` (`TECHNIQUE` par défaut, ou `AUTRE`) | 201 incident `OUVERT` | 401 ; 404 `EQUIPEMENT_INCONNU` ; 422 `VALIDATION_ERROR` |
+| POST | `/api/incidents` | Connecté | `equipmentId`, `titre` (150 car. max), `description` (5000 car. max), `nature` (`TECHNIQUE` par défaut, ou `AUTRE`) | 201 incident `OUVERT`, en-tête `Location: /api/incidents/{id}` | 401 ; 404 `EQUIPEMENT_INCONNU` ; 422 `VALIDATION_ERROR` |
 | GET | `/api/incidents/{id}` | Auteur, technicien ou admin | | 200 `{incident, history, actions, interventions}` | 401 ; 403 `ACCES_REFUSE` ; 404 `INCIDENT_INTROUVABLE` |
 | POST | `/api/incidents/{id}/transition` | Technicien, admin | `nouvelEtat` (`OUVERT`, `EN_COURS`, `RESOLU`, `CLOTURE`), `motif` | 200 incident mis à jour (R6) | 401 ; 403 `ACCES_REFUSE`, `TRANSITION_INTERDITE` ; 404 `INCIDENT_INTROUVABLE` ; 409 `ETAT_MODIFIE` ; 422 `VALIDATION_ERROR` (état inconnu, motif de plus de 255 caractères), `MOTIF_REQUIS`, `INTERVENTIONS_EN_COURS` (passage à `RESOLU` avec une intervention encore en cours) |
 | POST | `/api/incidents/{id}/bloquant` | Technicien, admin | `bloquant` (booléen) | 200 incident, avec `marked_reservations` : nombre de réservations marquées « à vérifier » (R3) | 401 ; 403 `ACCES_REFUSE` ; 404 `INCIDENT_INTROUVABLE` ; 422 `INCIDENT_CLOS` (incident `RESOLU` ou `CLOTURE`) |
@@ -48,6 +48,8 @@ Version initiale du 24 novembre 2026, alignée sur le code le 3 décembre 2026 (
 | POST | `/api/incidents/{id}/interventions/{iid}/terminer` | Technicien, admin | `diagnostic`, `action`, `resultatTest` (facultatifs, enregistrés avant la fin) | 200 intervention `TERMINEE` avec `ended_at` | 401 ; 403 `ACCES_REFUSE` ; 404 `INTERVENTION_INTROUVABLE` ; 409 `ETAT_MODIFIE` ; 422 `DIAGNOSTIC_REQUIS`, `INTERVENTION_TERMINEE`, `VALIDATION_ERROR` |
 
 ### Précisions
+
+- **En-tête `Location` (201).** `POST /api/reservations` renvoie `Location: /api/reservations/{id}` et `POST /api/incidents` renvoie `Location: /api/incidents/{id}`. L'incident se relit avec `GET /api/incidents/{id}`. Limite connue : il n'existe pas encore de route `GET /api/reservations/{id}` ; une réservation se relit dans `GET /api/reservations`. Vérifié par `test_reservation.php` et `test_r6_incidents.php`. L'ouverture d'une intervention (201) ne renvoie pas d'en-tête `Location`.
 
 - **R1 (EV-MAT-01).** Un technicien ou un administrateur peut réserver sur un créneau prioritaire : la réservation est `CONFIRMEE` et rattachée au créneau. Aucun parcours ne crée plus de réservation `DEMANDEE` ; la route `/confirmer` reste disponible. Voir `documentation/evolution-EV-MAT-01.md`.
 - **Ordre des refus de `POST /api/reservations`.** Droits (`ATELIER_PRIORITAIRE`), puis validation (dates, équipement), puis état de la machine (`PANNE_BLOQUANTE`), puis disponibilité (`CRENEAU_OCCUPE`).

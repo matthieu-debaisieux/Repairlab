@@ -150,7 +150,8 @@ final class ReservationController
         }
 
         if ($json) {
-            return $this->json($response, ['data' => $created], 201);
+            return $this->json($response, ['data' => $created], 201)
+                ->withHeader('Location', '/api/reservations/' . (int) $created['id']);
         }
 
         $this->session->flash('success', 'Réservation confirmée.');
